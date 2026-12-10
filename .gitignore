@@ -8,4 +8,5 @@
 !.env.example
 GOOGLE-MAPS-SETUP.md
 PENDING-WORK.md
+BUILD-PLAN.md
 *.log

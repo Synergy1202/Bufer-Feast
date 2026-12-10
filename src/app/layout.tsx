@@ -1,8 +1,9 @@
 ﻿import type { Metadata } from "next";
+import { Poppins } from "next/font/google";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
 import GlobalNav from "@/components/GlobalNav";
-import { SiteFooter } from "@/components/site-footer";
+import { FooterSwitch } from "@/components/site-chrome";
 import { CartProvider } from "@/context/cart-context";
 import { FloatingSupportButton } from "@/components/FloatingSupportButton";
 import "./globals.css";
@@ -12,6 +13,14 @@ const dmSans = localFont({
   variable: "--font-dm-sans",
   display: "swap",
   weight: "100 1000",
+});
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-poppins",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -56,7 +65,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={dmSans.variable}
+      className={`${dmSans.variable} ${poppins.variable}`}
       data-scroll-behavior="smooth"
     >
       <body className="flex min-h-screen flex-col bg-[#0a0a0a] text-white antialiased">
@@ -77,7 +86,7 @@ export default async function RootLayout({
             {children}
           </main>
 
-          {!isPortalRoute && <SiteFooter />}
+          <FooterSwitch hideLegacy={isPortalRoute} />
 
           <FloatingSupportButton />
         </CartProvider>
