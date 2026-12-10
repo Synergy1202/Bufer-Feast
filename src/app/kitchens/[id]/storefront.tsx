@@ -26,7 +26,18 @@ import {
   deliveryPlanQuery,
   shortDate,
 } from "@/lib/delivery-plan";
+import {
+  cutoffTime,
+  isPastCutoff,
+  lagosClock,
+  maximumServings,
+  minimumServings,
+  naira,
+  servingsLabel as servings,
+  suggestedServings,
+} from "@/lib/menu-rules";
 import type { KitchenDistance } from "@/lib/server/kitchen-distance";
+import { stickyActionBarRef } from "@/lib/sticky-action-bar";
 import { kitchenDistancesFor } from "../actions";
 
 export type StorefrontVendor = {
@@ -52,35 +63,7 @@ export type StorefrontMenu = {
   cut_off_time: string | null;
 };
 
-const naira = new Intl.NumberFormat("en-NG", {
-  style: "currency",
-  currency: "NGN",
-  maximumFractionDigits: 0,
-});
-
 const OTHER_CATEGORY = "More from this kitchen";
-
-// The same limits checkout enforces (src/app/checkout/actions.ts).
-function minimumServings(menu: StorefrontMenu) {
-  return menu.min_order_quantity || menu.base_servings || 1;
-}
-
-function maximumServings(menu: StorefrontMenu) {
-  return menu.max_supply_limit || 999;
-}
-
-function lagosClock() {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Lagos",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date());
-}
-
-function servings(count: number) {
-  return `${count} ${count === 1 ? "serving" : "servings"}`;
-}
 
 function InfoPill({
   icon: Icon,
@@ -187,9 +170,7 @@ export function Storefront({
 
   function handleAdd(menu: StorefrontMenu) {
     if (!vendor || !isOpen) return;
-    const min = minimumServings(menu);
-    const max = maximumServings(menu);
-    const headcount = Math.min(max, Math.max(min, hasPlan ? plan.guests : min));
+    const headcount = suggestedServings(menu, hasPlan ? plan.guests : null);
     addToCart({
       id: menu.id,
       menu_id: menu.id,
@@ -261,6 +242,25 @@ export function Storefront({
               </ul>
             )}
 
+            {menus.length > 0 && (
+              <Link
+                href={`/kitchens/${vendor.id}/plan?${deliveryPlanQuery(plan)}`}
+                className={buttonClasses({
+                  variant: "secondary",
+                  size: "m",
+                  className: "self-start",
+                })}
+              >
+                <Users
+                  size={16}
+                  strokeWidth={2}
+                  absoluteStrokeWidth
+                  aria-hidden
+                />
+                Plan for {plan.guests} {plan.guests === 1 ? "guest" : "guests"}
+              </Link>
+            )}
+
             {!isOpen && (
               <Alert tone="warning" title="Not taking orders right now">
                 You can look through the menu, but dishes can't be added until
@@ -304,6 +304,7 @@ export function Storefront({
                       <li key={menu.id}>
                         <MenuItemCard
                           menu={menu}
+                          href={`/menus/${menu.id}${hasPlan ? `?${deliveryPlanQuery(plan)}` : ""}`}
                           line={lineFor(menu.id)}
                           canOrder={isOpen}
                           clock={clock}
@@ -334,7 +335,7 @@ export function Storefront({
 
         {lines.length > 0 && (
           <div
-            data-sticky-action-bar
+            ref={stickyActionBarRef}
             className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-line border-t bg-surface px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:hidden"
           >
             <div className="flex min-w-0 flex-1 flex-col">
@@ -372,6 +373,7 @@ function BackLink({ href }: { href: string }) {
 
 function MenuItemCard({
   menu,
+  href,
   line,
   canOrder,
   clock,
@@ -380,6 +382,7 @@ function MenuItemCard({
   onRemove,
 }: {
   menu: StorefrontMenu;
+  href: string;
   line: CartItem | undefined;
   canOrder: boolean;
   clock: string | null;
@@ -389,8 +392,8 @@ function MenuItemCard({
 }) {
   const min = minimumServings(menu);
   const max = maximumServings(menu);
-  const cutoff = menu.cut_off_time?.slice(0, 5) ?? null;
-  const pastCutoff = Boolean(cutoff && clock && clock >= cutoff);
+  const cutoff = cutoffTime(menu);
+  const pastCutoff = isPastCutoff(menu, clock);
   const orderable = canOrder && !pastCutoff;
 
   const rules = [
@@ -404,22 +407,31 @@ function MenuItemCard({
   return (
     <article className="flex h-full flex-col gap-3 rounded-panel border border-line bg-surface p-3">
       <div className="flex gap-3">
-        {menu.image_url ? (
-          // biome-ignore lint/performance/noImgElement: vendor photos come from Supabase storage, which next/image isn't configured for.
-          <img
-            src={menu.image_url}
-            alt=""
-            loading="lazy"
-            className="size-[88px] shrink-0 rounded-card object-cover md:size-24"
-          />
-        ) : (
-          <MediaPlaceholder
-            label={menu.title}
-            className="size-[88px] shrink-0 md:size-24"
-          />
-        )}
+        <Link href={href} tabIndex={-1} aria-hidden className="shrink-0">
+          {menu.image_url ? (
+            // biome-ignore lint/performance/noImgElement: vendor photos come from Supabase storage, which next/image isn't configured for.
+            <img
+              src={menu.image_url}
+              alt=""
+              loading="lazy"
+              className="size-[88px] shrink-0 rounded-card object-cover md:size-24"
+            />
+          ) : (
+            <MediaPlaceholder
+              label={menu.title}
+              className="size-[88px] shrink-0 md:size-24"
+            />
+          )}
+        </Link>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 className="type-body-m-strong text-fg">{menu.title}</h3>
+          <h3 className="type-body-m-strong text-fg">
+            <Link
+              href={href}
+              className="focus-ring rounded-sm underline-offset-2 hover:underline"
+            >
+              {menu.title}
+            </Link>
+          </h3>
           <p className="type-body-s-strong text-fg">
             {naira.format(menu.price_per_serving)} per serving
           </p>

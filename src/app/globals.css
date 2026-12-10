@@ -319,12 +319,8 @@
     color: #57534e;
   }
 }
-/* Keep floating buttons clear of a sticky bottom action bar on small screens. */
-@media (width < 64rem) {
-  :root:has([data-sticky-action-bar]) {
-    --sticky-action-bar: 80px;
-  }
-  body:has([data-sticky-action-bar]) {
-    padding-bottom: var(--sticky-action-bar);
-  }
+/* A pinned bottom action bar publishes its height (src/lib/sticky-action-bar.ts)
+   so page content and floating buttons stay clear of it. */
+body {
+  padding-bottom: var(--sticky-action-bar, 0px);
 }

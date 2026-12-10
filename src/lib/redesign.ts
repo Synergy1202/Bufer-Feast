@@ -1,5 +1,5 @@
 const REDESIGNED_ROUTES = ["/", "/kitchens"];
-const REDESIGNED_PREFIXES = ["/kitchens/"];
+const REDESIGNED_PREFIXES = ["/kitchens/", "/menus/"];
 
 export function isRedesignedRoute(pathname: string) {
   return (

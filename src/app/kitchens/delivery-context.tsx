@@ -55,6 +55,7 @@ export function DeliveryContext({
   editRequest,
   onLocationPicked,
   onPlanChange,
+  submitLabel = "Update results",
 }: {
   plan: DeliveryPlan;
   address: string | null;
@@ -63,6 +64,7 @@ export function DeliveryContext({
   editRequest: number;
   onLocationPicked: (location: PickedLocation) => void;
   onPlanChange: (plan: DeliveryPlan) => void;
+  submitLabel?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [addressText, setAddressText] = useState(address ?? "");
@@ -280,7 +282,7 @@ export function DeliveryContext({
               </Button>
             )}
             <Button type="submit" className="flex-1 md:flex-none">
-              Update results
+              {submitLabel}
             </Button>
           </div>
         </form>

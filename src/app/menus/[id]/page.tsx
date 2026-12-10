@@ -1,53 +1,93 @@
-import { authClient } from "@/lib/server/auth";
-import { MenuCalculator } from "@/components/menu-calculator";
+import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
-import { Star, MapPin } from "lucide-react";
+import { readDeliveryPlan } from "@/lib/delivery-plan";
+import { type Dish, DishDetails, type DishKitchen } from "./dish-details";
 
-export default async function MenuDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const client = await authClient();
+export const dynamic = "force-dynamic";
 
-  const { data: menu } = await client.from("menus").select("*").eq("id", id).single();
-  if (!menu) return notFound();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  let vendor = null;
-  if (menu.vendor_id) {
-    const { data: vendorData } = await client
-      .from("public_vendor_profiles")
-      .select("full_name, business_name, location")
-      .eq("id", menu.vendor_id)
+type LoadResult =
+  | { status: "ok"; dish: Dish; kitchen: DishKitchen }
+  | { status: "missing" }
+  | { status: "failed" };
+
+async function loadDish(id: string): Promise<LoadResult> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return { status: "failed" };
+
+  const supabase = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  try {
+    const menu = await supabase
+      .from("menus")
+      .select(
+        "id, vendor_id, title, description, category, base_servings, price_per_serving, image_url, allergens, min_order_quantity, max_supply_limit, cut_off_time",
+      )
+      .eq("id", id)
+      .eq("status", "published")
       .maybeSingle();
-    vendor = vendorData;
+
+    if (menu.error) {
+      console.error("Error fetching dish:", menu.error.message);
+      return { status: "failed" };
+    }
+    if (!menu.data) return { status: "missing" };
+
+    // Only approved kitchens appear in this view, so a dish from a kitchen
+    // that isn't approved is treated as missing.
+    const vendor = await supabase
+      .from("public_vendor_profiles")
+      .select("id, display_name, is_open")
+      .eq("id", menu.data.vendor_id)
+      .maybeSingle();
+
+    if (vendor.error) {
+      console.error("Error fetching kitchen:", vendor.error.message);
+      return { status: "failed" };
+    }
+    if (!vendor.data) return { status: "missing" };
+
+    const price = Number(menu.data.price_per_serving);
+    if (!Number.isFinite(price)) return { status: "missing" };
+
+    return {
+      status: "ok",
+      dish: { ...menu.data, price_per_serving: price },
+      kitchen: {
+        id: vendor.data.id,
+        name: vendor.data.display_name?.trim() || "Local kitchen",
+        isOpen: vendor.data.is_open !== false,
+      },
+    };
+  } catch (error) {
+    console.error("Error fetching dish:", error);
+    return { status: "failed" };
   }
+}
+
+export default async function DishPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  if (!UUID.test(id)) notFound();
+
+  const result = await loadDish(id);
+  if (result.status === "missing") notFound();
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-        <div>
-          <div className="rounded-2xl overflow-hidden mb-8 h-96 bg-gray-200 shadow-sm">
-            <img 
-              src={menu.image_url || "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"} 
-              alt={menu.title} 
-              className="w-full h-full object-cover" 
-            />
-          </div>
-          <div className="flex items-center gap-2 mb-4">
-            <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide">
-              {menu.category}
-            </span>
-            <div className="flex items-center gap-1 text-yellow-500">
-              <Star size={14} fill="currentColor" />
-              <span className="text-sm font-medium text-gray-700">4.8</span>
-            </div>
-          </div>
-          <p className="text-sm font-medium text-green-600 mb-2 flex items-center gap-1">
-            <MapPin size={14} /> {vendor?.business_name || vendor?.full_name || "Local Vendor"}
-          </p>
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">{menu.title}</h1>
-          <p className="text-lg text-gray-600 mb-8 leading-relaxed">{menu.description}</p>
-        </div>
-        <MenuCalculator menu={{ ...menu, profiles: vendor }} />
-      </div>
-    </div>
+    <DishDetails
+      dish={result.status === "ok" ? result.dish : null}
+      kitchen={result.status === "ok" ? result.kitchen : null}
+      plan={readDeliveryPlan(query)}
+      hasPlan={typeof query.guests === "string"}
+    />
   );
 }
