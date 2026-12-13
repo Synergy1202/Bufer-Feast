@@ -5,6 +5,8 @@
   "scripts": {
     "predev": "node scripts/check-node.cjs",
     "dev": "next dev --webpack --hostname localhost",
+    "predemo": "node scripts/check-node.cjs",
+    "demo": "node scripts/demo.cjs",
     "build": "next build --webpack",
     "start": "next start --hostname localhost",
     "lint": "biome lint src scripts next.config.ts",

@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
 import { readDeliveryPlan } from "@/lib/delivery-plan";
 import { KitchenResults, type KitchenSummary } from "./kitchen-results";
 
@@ -11,8 +11,7 @@ type MenuRow = {
 };
 
 async function loadKitchens(): Promise<KitchenSummary[] | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const { url, key } = publicSupabaseEnv();
   if (!url || !key) return null;
 
   const supabase = createClient(url, key, {

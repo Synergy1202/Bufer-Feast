@@ -1,11 +1,13 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { DEMO_COOKIE } from "@/lib/demo/mode";
 
 const COOKIE_NAME = "jie_bulk_order-customer-auth";
 
 export async function logoutAction() {
   const jar = await cookies();
+  jar.set(DEMO_COOKIE, "", { path: "/", maxAge: 0 });
   
   // 1. Clear all related cookies (Auth cookie, code verifier, etc.)
   for (const cookie of jar.getAll()) {

@@ -1,6 +1,6 @@
 import { authClient } from "@/lib/server/auth";
 import { apiError, guard, reply } from "@/lib/server/http";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/demo/supabase";
 
 export const runtime = "nodejs";
 

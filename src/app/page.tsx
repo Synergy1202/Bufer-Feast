@@ -1,4 +1,4 @@
-﻿import { createClient } from "@supabase/supabase-js";
+﻿import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { chipClasses } from "@/components/ds/chip";
@@ -29,8 +29,7 @@ function vendorTypeLabel(value: string | null) {
 }
 
 async function loadKitchens(): Promise<Kitchen[]> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const { url, key } = publicSupabaseEnv();
   if (!url || !key) return [];
   const { data, error } = await createClient(url, key)
     .from("public_vendor_profiles")

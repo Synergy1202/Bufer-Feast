@@ -2,8 +2,12 @@
 
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { isDemoMode } from "@/lib/demo/mode";
+import { authClient } from "@/lib/server/auth";
+import { setDemoUser } from "@/lib/demo/session";
 
 async function getSupabaseClient() {
+  if (isDemoMode()) return authClient();
   const cookieStore = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -115,6 +119,10 @@ export async function deleteAddress(addressId: string) {
 }
 
 export async function logout(): Promise<{ success: boolean }> {
+  if (isDemoMode()) {
+    await setDemoUser(null);
+    return { success: true };
+  }
   const supabase = await getSupabaseClient();
 
   const { error } = await supabase.auth.signOut();

@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
 import { notFound } from "next/navigation";
 import { readDeliveryPlan } from "@/lib/delivery-plan";
 import { type Dish, DishDetails, type DishKitchen } from "./dish-details";
@@ -13,8 +13,7 @@ type LoadResult =
   | { status: "failed" };
 
 async function loadDish(id: string): Promise<LoadResult> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const { url, key } = publicSupabaseEnv();
   if (!url || !key) return { status: "failed" };
 
   const supabase = createClient(url, key, {

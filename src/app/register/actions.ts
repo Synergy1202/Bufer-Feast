@@ -1,7 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/demo/supabase";
+import { isDemoMode } from "@/lib/demo/mode";
+import { setDemoUser } from "@/lib/demo/session";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { adminClient } from "@/lib/server/admin";
 
@@ -154,12 +156,12 @@ export async function registerCustomer(
 
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) {
+  if (!isDemoMode() && (!url || !key)) {
     console.error("[customer-signup] Supabase URL or publishable key is not configured.");
     return { error: "Customer registration is temporarily unavailable. Please contact support." };
   }
 
-  const supabase = createClient(url, key, {
+  const supabase = createClient(url ?? "", key ?? "", {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
@@ -232,6 +234,12 @@ export async function registerCustomer(
       };
     }
     return { error: "We couldn't complete your registration. Please try again. If the problem continues, contact support." };
+  }
+
+  // Demo mode has no confirmation email: sign the new customer straight in.
+  if (isDemoMode() && user) {
+    await setDemoUser(user.id);
+    redirect(safeNextPath(next, "/"));
   }
 
   redirect(

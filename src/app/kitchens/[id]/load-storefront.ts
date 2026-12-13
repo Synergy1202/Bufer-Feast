@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
 import type { StorefrontMenu, StorefrontVendor } from "./storefront";
 
 type MenuRow = Omit<StorefrontMenu, "price_per_serving"> & {
@@ -9,8 +9,7 @@ export const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function loadStorefront(id: string) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const { url, key } = publicSupabaseEnv();
   if (!url || !key) return { status: "failed" as const };
 
   const supabase = createClient(url, key, {

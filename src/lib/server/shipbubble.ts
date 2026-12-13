@@ -1,7 +1,36 @@
 import "server-only";
 import crypto from "node:crypto";
+import { isDemoMode } from "@/lib/demo/mode";
 
 const API = "https://api.shipbubble.com/v1";
+
+/** Demo mode: fixed answers instead of calling Shipbubble (flat ₦3,500 rate). */
+function demoShipbubble(path: string) {
+  if (path.startsWith("/shipping/address/validate")) {
+    return { status: "success", data: { address_code: 1 } };
+  }
+  if (path.startsWith("/shipping/fetch_rates")) {
+    return {
+      status: "success",
+      data: {
+        request_token: "demo-request",
+        couriers: [
+          {
+            service_type: "pickup",
+            service_code: "demo",
+            courier_id: "demo",
+            courier_name: "Demo courier",
+            total: 3500,
+          },
+        ],
+      },
+    };
+  }
+  return {
+    status: "success",
+    data: { order_id: "demo-shipment", status: "pending", tracking_url: null },
+  };
+}
 
 function key() {
   const value = process.env.SHIPBUBBLE_API_KEY?.trim();
@@ -10,6 +39,7 @@ function key() {
 }
 
 async function shipbubble(path: string, init: RequestInit = {}) {
+  if (isDemoMode()) return demoShipbubble(path);
   const response = await fetch(`${API}${path}`, {
     ...init,
     headers: {

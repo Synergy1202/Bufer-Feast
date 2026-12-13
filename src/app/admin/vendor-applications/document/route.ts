@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/server/auth";
 import { adminClient } from "@/lib/server/admin";
+import { isDemoMode } from "@/lib/demo/mode";
 
 type DocumentType = "identity" | "cac";
 
@@ -39,6 +40,13 @@ export async function GET(request: Request) {
 
   try {
     await requireAdmin();
+
+    if (isDemoMode()) {
+      return new NextResponse(
+        "Demo mode: sample applications have no stored documents. With Supabase connected, this opens the uploaded file.",
+        { headers: { "content-type": "text/plain; charset=utf-8" } },
+      );
+    }
 
     const admin = adminClient();
 

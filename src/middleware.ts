@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { DEMO_COOKIE, isDemoMode } from "@/lib/demo/mode";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
 
 const COOKIE_NAME = "jie_bulk_order-customer-auth";
@@ -25,7 +26,59 @@ function isAuthPage(pathname: string) {
   );
 }
 
+/**
+ * Demo mode (src/lib/demo): same rules as below, but the account comes from
+ * the demo cookie and its role from the demo data, via /api/demo/account.
+ */
+async function demoMiddleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", pathname);
+  const next = NextResponse.next({ request: { headers: requestHeaders } });
+  const goTo = (path: string, keepDestination = false) => {
+    const target = request.nextUrl.clone();
+    target.pathname = path;
+    target.search = "";
+    if (keepDestination) {
+      target.searchParams.set("redirect", `${pathname}${request.nextUrl.search}`);
+    }
+    return NextResponse.redirect(target);
+  };
+
+  const accountId = request.cookies.get(DEMO_COOKIE)?.value;
+  let account: { role: string | null; status: string | null } | null = null;
+  if (accountId) {
+    const lookup = new URL("/api/demo/account", request.url);
+    lookup.searchParams.set("id", accountId);
+    const answer = await fetch(lookup, { cache: "no-store" }).catch(() => null);
+    account = answer?.ok ? await answer.json() : null;
+  }
+
+  if (!account && isProtectedRoute(pathname)) return goTo("/login", true);
+  if (account && isAuthPage(pathname) && !pathname.startsWith("/login")) {
+    return goTo("/");
+  }
+  if (account && pathname.startsWith("/vendor")) {
+    if (account.role !== "vendor") return goTo("/");
+    const approved = isApprovedVendorStatus(account.status);
+    if (pathname === "/vendor/pending") {
+      return approved ? goTo("/vendor/dashboard") : next;
+    }
+    if (!approved) return goTo("/vendor/pending");
+  }
+  if (
+    account &&
+    pathname.startsWith("/admin") &&
+    (account.role !== "admin" || account.status !== "active")
+  ) {
+    return goTo("/");
+  }
+  return next;
+}
+
 export async function middleware(request: NextRequest) {
+  if (isDemoMode()) return demoMiddleware(request);
+
   let response = NextResponse.next({
     request: {
       headers: new Headers(request.headers),

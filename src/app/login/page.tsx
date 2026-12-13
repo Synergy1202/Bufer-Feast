@@ -1,5 +1,7 @@
 ﻿import type { Metadata } from "next";
 import { safeNextPath } from "@/lib/safe-redirect";
+import { isDemoMode } from "@/lib/demo/mode";
+import { DemoSignIn } from "./demo-sign-in";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = {
@@ -22,5 +24,8 @@ export default async function LoginPage({
   const callbackError =
     typeof query.error === "string" ? CALLBACK_ERRORS[query.error] : undefined;
 
+  if (isDemoMode()) {
+    return <DemoSignIn next={next} wasReset={query.demo === "reset"} />;
+  }
   return <SignInForm next={next} callbackError={callbackError} />;
 }

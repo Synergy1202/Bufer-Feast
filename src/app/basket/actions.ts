@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
 
 export type BasketMenu = {
   id: string;
@@ -33,8 +33,7 @@ export async function basketDetails(
   const ids = [...new Set(menuIds)].filter((id) => UUID.test(id)).slice(0, 100);
   if (ids.length === 0) return { menus: [], kitchens: [] };
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const { url, key } = publicSupabaseEnv();
   if (!url || !key) return null;
 
   const supabase = createClient(url, key, {

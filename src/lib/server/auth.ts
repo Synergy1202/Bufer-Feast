@@ -5,10 +5,15 @@ import type { AccountUser, AuthStatus } from "@/lib/types";
 import { canonicalSupabaseUrl } from "./supabase-url";
 import { AuthProblem } from "./problems";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
+import { demoClient } from "@/lib/demo/client";
+import { isDemoMode, DEMO_COOKIE } from "@/lib/demo/mode";
+import { demoAccountUser, demoUserId } from "@/lib/demo/session";
 
 const COOKIE_NAME = "jie_bulk_order-customer-auth";
 
 function configuration() {
+  if (isDemoMode())
+    return { ready: true as const, url: "http://demo.invalid", key: "demo" };
   if (process.env.ORDER_STORAGE !== "supabase")
     return {
       ready: false as const,
@@ -68,6 +73,7 @@ export function authSetupStatus() {
 }
 
 export async function authClient() {
+  if (isDemoMode()) return demoClient(await demoUserId());
   const config = configuration();
   if (!config.ready)
     throw new AuthProblem(config.reason, 503, "AUTH_NOT_CONFIGURED");
@@ -109,6 +115,7 @@ export async function authClient() {
 
 export async function clearCustomerCookies() {
   const jar = await cookies();
+  if (isDemoMode()) jar.set(DEMO_COOKIE, "", { path: "/", maxAge: 0 });
   for (const cookie of jar.getAll())
     if (
       cookie.name === COOKIE_NAME ||
@@ -124,6 +131,7 @@ export async function clearCustomerCookies() {
 }
 
 export async function verifiedCustomer(): Promise<AccountUser | null> {
+  if (isDemoMode()) return demoAccountUser();
   if (!configuration().ready) return null;
   const jar = await cookies();
   const hasCookie = jar

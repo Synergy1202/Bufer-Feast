@@ -2,6 +2,7 @@
 import { Poppins } from "next/font/google";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
+import { DemoBanner } from "@/components/demo-banner";
 import GlobalNav from "@/components/GlobalNav";
 import { FooterSwitch } from "@/components/site-chrome";
 import { CartProvider } from "@/context/cart-context";
@@ -77,6 +78,7 @@ export default async function RootLayout({
             Skip to content
           </a>
 
+          <DemoBanner />
           <GlobalNav />
 
           <main

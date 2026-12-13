@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authClient, requireCustomer } from "@/lib/server/auth";
 import { adminClient } from "@/lib/server/admin";
+import { isDemoMode } from "@/lib/demo/mode";
 import { initializePaystackPayment } from "@/lib/server/paystack";
 
 export async function GET(request: Request) {
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
     if (error) throw new Error(error.message);
     if (!order) return NextResponse.json({ message: "Order not found." }, { status: 404 });
     if (order.payment_status === "paid") return NextResponse.redirect(new URL(`/orders/${order.id}?payment=already-paid`, request.url));
+    // Demo mode: a stand-in payment page instead of Paystack.
+    if (isDemoMode()) return NextResponse.redirect(new URL(`/demo/pay?order_id=${order.id}`, request.url));
 
     const payment = await initializePaystackPayment({
       email: customer.email,
