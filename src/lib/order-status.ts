@@ -80,6 +80,11 @@ const WINDOW_LABELS: Record<string, string> = {
   evening: "Evening",
 };
 
+/** "Afternoon" for a stored delivery window such as "afternoon". */
+export function windowLabel(deliveryWindow: string | null) {
+  return deliveryWindow ? (WINDOW_LABELS[deliveryWindow] ?? deliveryWindow) : null;
+}
+
 /**
  * "Thu 17 Dec · Afternoon · 14:30". Checkout stores midday when the customer
  * gave no exact time, so 12:00 is not shown as a chosen time.

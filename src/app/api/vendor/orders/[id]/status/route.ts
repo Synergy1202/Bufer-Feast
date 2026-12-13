@@ -28,7 +28,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // 1. Check if order exists and belongs to this vendor
     const { data: order, error: fetchError } = await client
       .from("orders")
-      .select("id, vendor_id, payment_status")
+      .select("id, vendor_id, payment_status, status")
       .eq("id", id)
       .single();
 
@@ -43,6 +43,21 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (order.payment_status !== "paid") {
       return new Response(
         JSON.stringify({ message: "This order hasn't been paid for, so it can't be updated yet." }),
+        { status: 409 },
+      );
+    }
+
+    // Same steps as the vendor order page (src/app/vendor/orders/actions.ts).
+    const nextStatuses: Record<string, string[]> = {
+      pending: ["confirmed", "cancelled"],
+      confirmed: ["preparing", "cancelled"],
+      preparing: ["ready"],
+      ready: ["out_for_delivery"],
+      out_for_delivery: ["delivered"],
+    };
+    if (!nextStatuses[order.status]?.includes(parsed.data.status)) {
+      return new Response(
+        JSON.stringify({ message: `An order that is ${order.status} can't be set to ${parsed.data.status}.` }),
         { status: 409 },
       );
     }

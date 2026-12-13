@@ -1,294 +1,267 @@
+import { Bell, Calendar, Store } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Alert } from "@/components/ds/alert";
+import { buttonClasses } from "@/components/ds/button";
+import { Card } from "@/components/ds/card";
+import { StatusBadge } from "@/components/ds/status-badge";
+import { naira, servingsLabel } from "@/lib/menu-rules";
+import { deliveryWhen, orderBadge, orderReference } from "@/lib/order-status";
+import { lagosNow, VendorPage } from "../vendor-page";
 import {
-  ClipboardList,
-  DollarSign,
-  Plus,
-  ShoppingBag,
-  TrendingUp,
-  UtensilsCrossed,
-} from "lucide-react";
-import { authClient, requireVendor } from "@/lib/server/auth";
+  ACTIVE_STATUSES,
+  currentWeek,
+  dayLabel,
+  itemsSummary,
+  lagosDay,
+  loadVendorOrders,
+  loadVendorRating,
+} from "../vendor-orders";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = { title: "Dashboard" };
+
 export default async function VendorDashboardPage() {
-  const vendor = await requireVendor();
-  const client = await authClient();
+  const { vendor, orders } = await loadVendorOrders();
+  const rating = await loadVendorRating(vendor.id);
 
-  const [
-    { data: orders, error: ordersError },
-    { count: menuCount, error: menusError },
-  ] = await Promise.all([
-    client
-      .from("orders")
-      .select(
-        "id, total_price, status, headcount, delivery_address, created_at, order_items(dish_name, headcount, total_price)",
-      )
-      .eq("vendor_id", vendor.id)
-      // Unpaid orders aren't real yet: the customer may never pay.
-      .eq("payment_status", "paid")
-      .order("created_at", { ascending: false }),
-
-    client
-      .from("menus")
-      .select("id", { count: "exact", head: true })
-      .eq("vendor_id", vendor.id)
-      .eq("status", "published"),
-  ]);
-
-  if (ordersError) {
-    console.error("Vendor dashboard orders error:", ordersError.message);
-  }
-
-  if (menusError) {
-    console.error("Vendor dashboard menus error:", menusError.message);
-  }
-
-  const vendorOrders = orders || [];
-
-  const activeOrders = vendorOrders.filter(
-    (order) =>
-      !["delivered", "cancelled"].includes(order.status),
+  const week = currentWeek();
+  const live = orders.filter((order) => order.status !== "cancelled");
+  const waiting = orders
+    .filter((order) => order.status === "pending")
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const thisWeek = live.filter((order) => {
+    const day = lagosDay(order.scheduled_time);
+    return day !== null && day >= week[0] && day <= week[6];
+  });
+  const deliveredThisWeek = thisWeek.filter(
+    (order) => order.status === "delivered" || order.status === "completed",
+  ).length;
+  const salesThisWeek = thisWeek.reduce(
+    (sum, order) => sum + Number(order.total_price || 0),
+    0,
   );
+  const today = week.find((day) => day === lagosDay(new Date())) ?? null;
+  const upcoming = live
+    .filter(
+      (order) =>
+        (ACTIVE_STATUSES as readonly string[]).includes(order.status) &&
+        (lagosDay(order.scheduled_time) ?? "") >= (today ?? ""),
+    )
+    .slice(0, 5);
 
-  const pendingOrders = vendorOrders.filter(
-    (order) =>
-      ["pending", "confirmed"].includes(order.status),
-  );
-
-  const totalRevenue = vendorOrders
-    .filter((order) => order.status !== "cancelled")
-    .reduce(
-      (sum, order) => sum + Number(order.total_price || 0),
-      0,
-    );
-
-  const formatMoney = (amount: number) =>
-    `₦${amount.toLocaleString("en-NG")}`;
+  const next = waiting[0];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          Welcome back, {vendor.businessName || vendor.name}
-        </h1>
-
-        <p className="text-gray-500 mt-1">
-          Here is what is happening with your kitchen today.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          label="Total Orders"
-          value={String(vendorOrders.length)}
-          detail={`${pendingOrders.length} awaiting action`}
-          icon={<ShoppingBag size={22} />}
-          color="bg-blue-600"
-        />
-
-        <StatCard
-          label="Active Orders"
-          value={String(activeOrders.length)}
-          detail="Currently in progress"
-          icon={<TrendingUp size={22} />}
-          color="bg-purple-600"
-        />
-
-        <StatCard
-          label="Revenue"
-          value={formatMoney(totalRevenue)}
-          detail="Excluding cancelled orders"
-          icon={<DollarSign size={22} />}
-          color="bg-green-600"
-        />
-
-        <StatCard
-          label="Published Menus"
-          value={String(menuCount || 0)}
-          detail="Visible to customers"
-          icon={<UtensilsCrossed size={22} />}
-          color="bg-orange-600"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className="lg:col-span-2 bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-5 border-b border-gray-200">
-            <div>
-              <h2 className="text-lg font-bold text-gray-900">
-                Recent Orders
-              </h2>
-
-              <p className="text-sm text-gray-500 mt-1">
-                Your latest customer orders.
-              </p>
-            </div>
-
+    <VendorPage
+      title="Dashboard"
+      meta={<span className="type-body-s text-fg-secondary">{lagosNow()}</span>}
+    >
+      {!vendor.isOpen && (
+        <Alert
+          tone="warning"
+          title="You're closed to new orders"
+          action={
             <Link
-              href="/vendor/orders"
-              className="text-sm font-bold text-green-700 hover:text-green-800"
+              href="/vendor/availability"
+              className={buttonClasses({ variant: "secondary", size: "m" })}
             >
-              View all
+              Change availability
             </Link>
+          }
+        >
+          Customers can see your kitchen but can't check out until you open
+          again.
+        </Alert>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+        <Stat
+          label="Needs response"
+          value={String(waiting.length)}
+          note={
+            waiting.length ? "Paid orders to accept or reject" : "You're up to date"
+          }
+        />
+        <Stat
+          label="Orders this week"
+          value={String(thisWeek.length)}
+          note={`${deliveredThisWeek} delivered`}
+        />
+        <Stat
+          label="Food sales this week"
+          value={naira.format(salesThisWeek)}
+          note="What customers paid for food"
+        />
+        <Stat
+          label="Rating"
+          value={rating ? rating.average.toFixed(1) : "–"}
+          note={
+            rating
+              ? `${rating.count} ${rating.count === 1 ? "review" : "reviews"}`
+              : "No reviews yet"
+          }
+        />
+      </div>
+
+      {next && (
+        <div className="flex flex-col gap-3 rounded-card bg-warning-subtle p-4 md:flex-row md:items-center md:gap-4 md:px-5">
+          <Bell
+            size={22}
+            strokeWidth={2}
+            absoluteStrokeWidth
+            aria-hidden
+            className="hidden shrink-0 text-warning md:block"
+          />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="type-body-m-strong text-fg">
+              New order {orderReference(next.id)}
+              {next.headcount ? ` · ${servingsLabel(next.headcount)}` : ""}
+              {next.scheduled_time
+                ? ` · ${deliveryWhen(next.scheduled_time, next.delivery_window)}`
+                : ""}
+            </p>
+            <p className="type-body-s text-fg-secondary">
+              {itemsSummary(next)} · {naira.format(Number(next.total_price || 0))}
+            </p>
           </div>
-
-          {vendorOrders.length === 0 ? (
-            <div className="py-16 text-center">
-              <ShoppingBag
-                className="mx-auto text-gray-300"
-                size={42}
-              />
-
-              <p className="text-gray-500 mt-4">
-                No orders have been placed yet.
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-100">
-              {vendorOrders.slice(0, 5).map((order: any) => (
-                <div
-                  key={order.id}
-                  className="px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <p className="font-bold text-gray-900">
-                        #{order.id.slice(0, 8).toUpperCase()}
-                      </p>
-
-                      <OrderStatus status={order.status} />
-                    </div>
-
-                    <p className="text-sm text-gray-500 mt-2">
-                      {order.headcount || 0} people ·{" "}
-                      {new Date(order.created_at).toLocaleString()}
-                    </p>
-
-                    <p className="text-sm text-gray-500 mt-1 truncate max-w-md">
-                      {order.delivery_address}
-                    </p>
-                  </div>
-
-                  <p className="text-lg font-bold text-gray-900">
-                    {formatMoney(Number(order.total_price || 0))}
-                  </p>
-                </div>
-              ))}
-            </div>
+          {waiting.length > 1 && (
+            <span className="type-body-s-strong text-warning">
+              +{waiting.length - 1} more waiting
+            </span>
           )}
-        </section>
+          <Link
+            href={`/vendor/orders/${next.id}`}
+            className={buttonClasses({ size: "m", className: "md:shrink-0" })}
+          >
+            Review order
+          </Link>
+        </div>
+      )}
 
-        <section className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
-          <h2 className="text-lg font-bold text-gray-900">
-            Quick Actions
+      <Card className="flex flex-col gap-3 md:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="type-heading-s text-fg">
+            This week · {dayLabel(week[0])} – {dayLabel(week[6])}
           </h2>
+          <span className="type-body-s text-fg-secondary">
+            Accepted and waiting orders, by delivery day
+          </span>
+        </div>
+        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+          {week.map((day) => {
+            const dayOrders = live.filter(
+              (order) => lagosDay(order.scheduled_time) === day,
+            );
+            const servings = dayOrders.reduce(
+              (sum, order) => sum + Number(order.headcount || 0),
+              0,
+            );
+            const pending = dayOrders.filter(
+              (order) => order.status === "pending",
+            ).length;
+            return (
+              <li
+                key={day}
+                className={
+                  day === today
+                    ? "flex flex-col gap-1 rounded-card border-2 border-ink bg-surface p-3"
+                    : "flex flex-col gap-1 rounded-card border border-line bg-surface p-3"
+                }
+              >
+                <span className="type-body-s-strong text-fg">
+                  {dayLabel(day)}
+                  {day === today && <span className="sr-only"> (today)</span>}
+                </span>
+                <span className="type-body-s text-fg-secondary">
+                  {dayOrders.length === 0
+                    ? "No orders"
+                    : `${dayOrders.length} ${dayOrders.length === 1 ? "order" : "orders"} · ${servingsLabel(servings)}`}
+                </span>
+                {pending > 0 && (
+                  <span className="type-caption text-warning">
+                    {pending} waiting for you
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
 
-          <div className="space-y-3 mt-5">
-            <Link
-              href="/vendor/menus/new"
-              className="flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-green-500 hover:bg-green-50 transition-colors"
-            >
-              <Plus className="text-green-600" size={22} />
+      <Card className="flex flex-col gap-3 md:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="type-heading-s text-fg">Coming up</h2>
+          <Link
+            href="/vendor/orders"
+            className="focus-ring type-body-s-strong rounded-sm text-fg-action hover:underline"
+          >
+            All orders
+          </Link>
+        </div>
+        {upcoming.length === 0 ? (
+          <p className="type-body-m flex items-center gap-2 text-fg-secondary">
+            <Calendar size={18} strokeWidth={2} absoluteStrokeWidth aria-hidden />
+            No accepted orders coming up.
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line">
+            {upcoming.map((order) => {
+              const badge = orderBadge(order.status, "paid");
+              return (
+                <li key={order.id}>
+                  <Link
+                    href={`/vendor/orders/${order.id}`}
+                    className="focus-ring flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control py-3 hover:bg-quiet md:px-2"
+                  >
+                    <span className="type-body-m-strong min-w-[8rem] text-fg">
+                      {deliveryWhen(order.scheduled_time, order.delivery_window) ||
+                        "No date"}
+                    </span>
+                    <span className="type-body-s min-w-0 flex-1 text-fg-secondary">
+                      {orderReference(order.id)} · {itemsSummary(order)}
+                    </span>
+                    <StatusBadge status={badge.status} label={badge.label} />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
 
-              <div>
-                <p className="font-bold text-gray-900">
-                  Create Menu
-                </p>
-                <p className="text-xs text-gray-500">
-                  Add a new food offering
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href="/vendor/orders"
-              className="flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-colors"
-            >
-              <ShoppingBag className="text-blue-600" size={22} />
-
-              <div>
-                <p className="font-bold text-gray-900">
-                  Manage Orders
-                </p>
-                <p className="text-xs text-gray-500">
-                  Review and update orders
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href="/vendor/prep-sheet"
-              className="flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-purple-500 hover:bg-purple-50 transition-colors"
-            >
-              <ClipboardList className="text-purple-600" size={22} />
-
-              <div>
-                <p className="font-bold text-gray-900">
-                  Kitchen Prep Sheet
-                </p>
-                <p className="text-xs text-gray-500">
-                  See what needs to be prepared
-                </p>
-              </div>
-            </Link>
-          </div>
-        </section>
-      </div>
-    </div>
+      {orders.length === 0 && (
+        <Card className="flex flex-col items-start gap-3 md:p-5">
+          <Store size={24} strokeWidth={2} absoluteStrokeWidth aria-hidden className="text-fg-secondary" />
+          <h2 className="type-heading-s text-fg">No orders yet</h2>
+          <p className="type-body-m text-fg-secondary">
+            Paid orders show up here. Make sure your dishes are published so
+            customers can find you.
+          </p>
+          <Link href="/vendor/menus" className={buttonClasses({ variant: "secondary", size: "m" })}>
+            Go to catalogue
+          </Link>
+        </Card>
+      )}
+    </VendorPage>
   );
 }
 
-function StatCard({
+function Stat({
   label,
   value,
-  detail,
-  icon,
-  color,
+  note,
 }: {
   label: string;
   value: string;
-  detail: string;
-  icon: React.ReactNode;
-  color: string;
+  note: string;
 }) {
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
-      <div className="flex items-center justify-between">
-        <div className={`p-3 rounded-xl text-white ${color}`}>
-          {icon}
-        </div>
-      </div>
-
-      <p className="text-sm text-gray-500 mt-5">{label}</p>
-
-      <p className="text-2xl font-bold text-gray-900 mt-1 break-words">
-        {value}
-      </p>
-
-      <p className="text-xs text-gray-500 mt-2">{detail}</p>
-    </div>
-  );
-}
-
-function OrderStatus({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    pending: "bg-yellow-100 text-yellow-700",
-    confirmed: "bg-blue-100 text-blue-700",
-    preparing: "bg-purple-100 text-purple-700",
-    ready: "bg-green-100 text-green-700",
-    out_for_delivery: "bg-indigo-100 text-indigo-700",
-    delivered: "bg-gray-100 text-gray-700",
-    cancelled: "bg-red-100 text-red-700",
-  };
-
-  return (
-    <span
-      className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize ${
-        styles[status] || "bg-gray-100 text-gray-700"
-      }`}
-    >
-      {status.replace(/_/g, " ")}
-    </span>
+    <Card className="flex flex-col gap-1 md:p-5">
+      <span className="type-body-s text-fg-secondary">{label}</span>
+      <span className="type-heading-l break-words text-fg xl:type-display-l">{value}</span>
+      <span className="type-caption text-fg-secondary">{note}</span>
+    </Card>
   );
 }
