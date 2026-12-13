@@ -47,6 +47,8 @@ export default async function KitchenPrepSheetPage() {
       `,
     )
     .eq("vendor_id", vendor.id)
+    // Only cook for orders that have been paid for.
+    .eq("payment_status", "paid")
     .in("status", [
       "pending",
       "confirmed",

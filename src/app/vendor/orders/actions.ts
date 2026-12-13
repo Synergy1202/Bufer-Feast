@@ -26,17 +26,25 @@ export async function updateOrderStatus(
 
   const admin = adminClient();
 
-  const { error } = await admin
+  const { data: updated, error } = await admin
     .from("orders")
     .update({
       status,
     })
     .eq("id", orderId)
-    .eq("vendor_id", vendor.id);
+    .eq("vendor_id", vendor.id)
+    .eq("payment_status", "paid")
+    .select("id");
 
   if (error) {
     throw new Error(
       `Could not update order status: ${error.message}`,
+    );
+  }
+
+  if (!updated?.length) {
+    throw new Error(
+      "This order hasn't been paid for, so it can't be updated yet.",
     );
   }
 

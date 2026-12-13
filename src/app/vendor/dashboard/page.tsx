@@ -25,6 +25,8 @@ export default async function VendorDashboardPage() {
         "id, total_price, status, headcount, delivery_address, created_at, order_items(dish_name, headcount, total_price)",
       )
       .eq("vendor_id", vendor.id)
+      // Unpaid orders aren't real yet: the customer may never pay.
+      .eq("payment_status", "paid")
       .order("created_at", { ascending: false }),
 
     client

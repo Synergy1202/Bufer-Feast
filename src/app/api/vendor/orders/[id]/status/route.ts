@@ -28,7 +28,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // 1. Check if order exists and belongs to this vendor
     const { data: order, error: fetchError } = await client
       .from("orders")
-      .select("id, vendor_id")
+      .select("id, vendor_id, payment_status")
       .eq("id", id)
       .single();
 
@@ -38,6 +38,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     if (order.vendor_id !== user.id) {
       return new Response(JSON.stringify({ message: "Unauthorized" }), { status: 403 });
+    }
+
+    if (order.payment_status !== "paid") {
+      return new Response(
+        JSON.stringify({ message: "This order hasn't been paid for, so it can't be updated yet." }),
+        { status: 409 },
+      );
     }
 
     // 2. Update the status
