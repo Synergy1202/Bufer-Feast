@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authClient, requireCustomer } from "@/lib/server/auth";
 import { requestShipbubbleRates, validateShipbubbleAddress } from "@/lib/server/shipbubble";
@@ -97,8 +97,12 @@ export async function saveAddress(formData: FormData) {
 
   const label = textValue(formData.get("label"));
   const address = textValue(formData.get("address"));
-  const latitude = Number(formData.get("address_latitude"));
-  const longitude = Number(formData.get("address_longitude"));
+  // A missing pin must stay null: Number(null) is 0, which reads as a real
+  // place in the Gulf of Guinea and breaks the delivery-distance check.
+  const latitudeText = textValue(formData.get("address_latitude"));
+  const longitudeText = textValue(formData.get("address_longitude"));
+  const latitude = latitudeText ? Number(latitudeText) : Number.NaN;
+  const longitude = longitudeText ? Number(longitudeText) : Number.NaN;
   const placeId = textValue(formData.get("address_place_id"));
 
   if (!label || !address) {
@@ -596,6 +600,31 @@ export async function placeOrderAction(formData: FormData) {
 
   redirect(`/api/payments/initialize?order_id=${encodeURIComponent(order.id)}`);
 }
+export type PlaceOrderState = { error: string };
+
+/**
+ * placeOrderAction for useActionState: problems come back as a message the
+ * page can show (thrown errors lose their message in production), while the
+ * redirect to payment still goes through.
+ */
+export async function placeOrder(
+  _previous: PlaceOrderState,
+  formData: FormData,
+): Promise<PlaceOrderState> {
+  try {
+    await placeOrderAction(formData);
+  } catch (error) {
+    unstable_rethrow(error);
+    return {
+      error:
+        error instanceof Error && error.message
+          ? error.message
+          : "We couldn't place your order. Please try again.",
+    };
+  }
+  return { error: "" };
+}
+
 export async function checkDeliveryArea(
   savedAddressId: string,
   vendorId: string,

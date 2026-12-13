@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { BasketView } from "@/components/basket-view";
+import { Basket } from "./basket";
 
 export const metadata: Metadata = {
-  title: "Your basket",
+  title: "Cart",
 };
 
 export default function BasketPage() {
-  return <BasketView />;
+  return <Basket />;
 }

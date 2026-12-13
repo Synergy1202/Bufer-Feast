@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
+import { safeNextPath } from "@/lib/safe-redirect";
 import { adminClient } from "@/lib/server/admin";
 
 type RegistrationState = { error?: string };
@@ -126,7 +127,11 @@ export async function registerCustomer(
   const firstName = field(formData, "first_name");
   const lastName = field(formData, "last_name");
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
-  const phone = field(formData, "phone");
+  // Same rule as the signup API (src/lib/auth-validation.ts): 0801… or +234…,
+  // stored as +234….
+  const phoneInput = field(formData, "phone").replace(/[\s()-]/g, "");
+  const phone = phoneInput.startsWith("0") ? `+234${phoneInput.slice(1)}` : phoneInput;
+  const next = safeNextPath(formData.get("next"), "");
   const birthday = field(formData, "birthday");
   const address = field(formData, "primary_address");
   const latitudeValue = field(formData, "primary_address_latitude");
@@ -140,6 +145,9 @@ export async function registerCustomer(
 
   if (!email || !password || !firstName || !lastName || !phone) {
     return { error: "Please complete all required account fields." };
+  }
+  if (!/^\+234[0-9]{10}$/.test(phone)) {
+    return { error: "Enter an 11-digit Nigerian phone number, or +234 followed by 10 digits." };
   }
   if (!address) return { error: "Please enter your primary delivery address." };
   if (password.length < 8) return { error: "Password must contain at least 8 characters." };
@@ -226,5 +234,9 @@ export async function registerCustomer(
     return { error: "We couldn't complete your registration. Please try again. If the problem continues, contact support." };
   }
 
-  redirect("/check-email?type=customer&email=" + encodeURIComponent(email));
+  redirect(
+    "/check-email?type=customer&email=" +
+      encodeURIComponent(email) +
+      (next ? `&next=${encodeURIComponent(next)}` : ""),
+  );
 }

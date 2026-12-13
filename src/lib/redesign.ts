@@ -1,4 +1,12 @@
-const REDESIGNED_ROUTES = ["/", "/kitchens"];
+const REDESIGNED_ROUTES = [
+  "/",
+  "/kitchens",
+  "/basket",
+  "/login",
+  "/register",
+  "/verify-email",
+  "/checkout",
+];
 const REDESIGNED_PREFIXES = ["/kitchens/", "/menus/"];
 
 export function isRedesignedRoute(pathname: string) {

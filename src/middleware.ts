@@ -92,7 +92,12 @@ response = NextResponse.next({
   if (!user && isProtectedRoute(pathname)) {
     const next = request.nextUrl.clone();
     next.pathname = "/login";
-    next.searchParams.set("redirect", pathname);
+    // Keep the whole destination, including ?vendor= on checkout.
+    next.search = "";
+    next.searchParams.set(
+      "redirect",
+      `${pathname}${request.nextUrl.search}`,
+    );
 
     return NextResponse.redirect(next);
   }

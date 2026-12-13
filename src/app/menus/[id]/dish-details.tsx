@@ -336,7 +336,7 @@ export function DishDetails({
                     />
                     Added to your order.
                     <Link
-                      href="/checkout"
+                      href={`/checkout?vendor=${encodeURIComponent(kitchen.id)}`}
                       className="focus-ring type-body-s-strong rounded-sm text-fg-action hover:underline"
                     >
                       Continue to checkout

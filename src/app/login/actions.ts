@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { safeNextPath } from "@/lib/safe-redirect";
 import { authClient } from "@/lib/server/auth";
 
 export type LoginState = {
@@ -143,7 +144,8 @@ export async function loginAction(
       profile.status === "active" ||
       profile.status === "approved"
     ) {
-      redirect("/");
+      // Back to where they were heading, such as checkout.
+      redirect(safeNextPath(formData.get("next"), "/"));
     }
 
     return {

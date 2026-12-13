@@ -323,6 +323,7 @@ export function Storefront({
           <aside className="hidden lg:block">
             <div className="sticky top-6">
               <OrderPanel
+                vendorId={vendor.id}
                 lines={lines}
                 subtotal={subtotal}
                 otherKitchenLines={otherKitchenLines}
@@ -347,7 +348,7 @@ export function Storefront({
               </span>
             </div>
             <Link
-              href="/checkout"
+              href={`/checkout?vendor=${encodeURIComponent(vendor.id)}`}
               className={buttonClasses({ className: "shrink-0" })}
             >
               Continue to checkout
@@ -506,12 +507,14 @@ function MenuItemCard({
 }
 
 function OrderPanel({
+  vendorId,
   lines,
   subtotal,
   otherKitchenLines,
   plan,
   hasPlan,
 }: {
+  vendorId: string;
   lines: CartItem[];
   subtotal: number;
   otherKitchenLines: number;
@@ -577,7 +580,7 @@ function OrderPanel({
             />
           </FeeList>
           <Link
-            href="/checkout"
+            href={`/checkout?vendor=${encodeURIComponent(vendorId)}`}
             className={buttonClasses({ className: "w-full" })}
           >
             Continue to checkout
