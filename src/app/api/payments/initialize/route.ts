@@ -4,9 +4,9 @@ import { adminClient } from "@/lib/server/admin";
 import { initializePaystackPayment } from "@/lib/server/paystack";
 
 export async function GET(request: Request) {
+  const orderId = new URL(request.url).searchParams.get("order_id")?.trim();
   try {
     const customer = await requireCustomer();
-    const orderId = new URL(request.url).searchParams.get("order_id")?.trim();
     if (!orderId) return NextResponse.json({ message: "Order is required." }, { status: 400 });
 
     const client = await authClient();
@@ -36,6 +36,12 @@ export async function GET(request: Request) {
 
     return NextResponse.redirect(payment.authorization_url);
   } catch (error) {
+    console.error("Payment initialization failed", error);
+    // Back to the order, which explains and offers a retry. The order page
+    // checks ownership, so an unknown id just shows "not found".
+    if (orderId && /^[0-9a-f-]{36}$/i.test(orderId)) {
+      return NextResponse.redirect(new URL(`/orders/${orderId}?payment=start-failed`, request.url));
+    }
     const message = error instanceof Error ? error.message : "Unable to start payment.";
     return NextResponse.json({ message }, { status: 500 });
   }
