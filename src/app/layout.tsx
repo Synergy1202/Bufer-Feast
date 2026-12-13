@@ -26,7 +26,7 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   title: {
-    default: "Bufer Feast â€” Taste the Culture",
+    default: "Bufer Feast — Taste the Culture",
     template: "%s | Bufer Feast",
   },
   icons: {
