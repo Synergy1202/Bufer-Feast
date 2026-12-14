@@ -32,7 +32,7 @@ function isAuthPage(pathname: string) {
  * Demo mode (src/lib/demo): same rules as below, but the account comes from
  * the demo cookie and its role from the demo data, via /api/demo/account.
  */
-async function demoMiddleware(request: NextRequest) {
+async function demoProxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
@@ -78,8 +78,8 @@ async function demoMiddleware(request: NextRequest) {
   return next;
 }
 
-export async function middleware(request: NextRequest) {
-  if (isDemoMode()) return demoMiddleware(request);
+export async function proxy(request: NextRequest) {
+  if (isDemoMode()) return demoProxy(request);
 
   let response = NextResponse.next({
     request: {

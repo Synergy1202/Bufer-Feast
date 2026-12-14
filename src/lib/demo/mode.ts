@@ -4,7 +4,7 @@
 // Turn it on with DEMO_MODE=true in .env.local. It never runs on a Vercel
 // production deployment, even if the variable is set there by mistake.
 //
-// Safe to import from middleware: no Node-only imports here.
+// Safe to import from the proxy (src/proxy.ts).
 
 export const DEMO_COOKIE = "bufer-demo-user";
 

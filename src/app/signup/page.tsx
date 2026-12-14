@@ -35,7 +35,7 @@ export default async function VendorSignupPage() {
             Become a Bufer Feast vendor
           </h1>
           <p className="type-body-m text-fg-secondary">
-            Apply in four short steps. Have your ID and CAC certificate ready.
+            Apply in five short steps. Have your ID and CAC certificate ready.
           </p>
         </div>
         {account ? <SignedInNotice email={account.email} /> : <ApplyForm />}

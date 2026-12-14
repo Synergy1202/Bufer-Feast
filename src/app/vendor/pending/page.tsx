@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { StatusBadge } from "@/components/ds/status-badge";
-import { Timeline, TimelineStep } from "@/components/ds/timeline";
+import { Alert } from "@/components/ds/alert";
 import { dateTime, SUPPORT_EMAIL, whatsappLink } from "@/lib/order-status";
 import { adminClient } from "@/lib/server/admin";
 import { verifiedCustomer } from "@/lib/server/auth";
@@ -31,6 +31,7 @@ type ApplicationRecord = {
   suspension_reason: string | null;
   reviewed_at: string | null;
   submitted_at: string | null;
+  account_number: string | null;
 };
 
 export default async function VendorPendingPage() {
@@ -52,7 +53,7 @@ export default async function VendorPendingPage() {
 
   const { data: applicationData, error: applicationError } = await admin
     .from("fernami_vendor_applications")
-    .select("business_name, status, rejection_reason, suspension_reason, reviewed_at, submitted_at")
+    .select("business_name, status, rejection_reason, suspension_reason, reviewed_at, submitted_at, account_number")
     .eq("user_id", customer.id)
     .maybeSingle();
   if (applicationError) {
@@ -74,49 +75,81 @@ export default async function VendorPendingPage() {
     `Hello Bufer Feast, I'm asking about the vendor application for ${name}.`,
   );
 
+  if (state === "review") {
+    // The review is one decision on the whole application, so every part
+    // shows the same status; only the terms (accepted to submit) differ.
+    const parts: { label: string; badge: ReactNode }[] = [
+      { label: "Business details", badge: <StatusBadge status="Pending review" /> },
+      { label: "Kitchen location", badge: <StatusBadge status="Pending review" /> },
+      { label: "Valid ID", badge: <StatusBadge status="Pending review" /> },
+      { label: "CAC certificate", badge: <StatusBadge status="Pending review" /> },
+      {
+        label: "Bank account",
+        badge: application?.account_number ? (
+          <StatusBadge status="Pending review" />
+        ) : (
+          <StatusBadge status="Not added" />
+        ),
+      },
+      { label: "Commission terms", badge: <StatusBadge status="Verified" label="Accepted" /> },
+    ];
+
+    return (
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-4 py-6 md:py-10">
+        <h1 className="type-heading-l text-fg">Application submitted</h1>
+
+        <Card className="flex flex-col gap-3 md:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 className="type-heading-m text-fg">We're reviewing {name}</h2>
+            <StatusBadge status="Pending review" />
+          </div>
+          <p className="type-body-m text-fg-secondary">
+            {application?.submitted_at ? `Submitted ${dateTime(application.submitted_at)}. ` : ""}
+            Our team checks your ID, CAC certificate, bank account name and
+            kitchen location.
+          </p>
+          <ul className="flex flex-col">
+            {parts.map((part) => (
+              <li key={part.label} className="flex items-center justify-between gap-3 border-line border-t py-3.5">
+                <span className="type-body-m text-fg">{part.label}</span>
+                {part.badge}
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Alert tone="info" title="While you wait">
+          There's nothing you need to do. We'll update this page when there's
+          a decision, and once you're approved your dashboard opens so you
+          can add dishes.
+        </Alert>
+
+        <div className="flex flex-wrap gap-2">
+          <a href={support} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "secondary", size: "m" })}>
+            Contact support
+          </a>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className={buttonClasses({ variant: "ghost", size: "m" })}>
+            {SUPPORT_EMAIL}
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 px-4 py-6 md:py-10">
       <div className="flex flex-col gap-2">
         <StatusBadge
-          status={state === "review" ? "Pending review" : state === "rejected" ? "Rejected" : "Suspended"}
-          label={state === "review" ? "Under review" : state === "rejected" ? "Not approved" : "Suspended"}
+          status={state === "rejected" ? "Rejected" : "Suspended"}
+          label={state === "rejected" ? "Not approved" : "Suspended"}
         />
         <h1 className="type-heading-l text-fg">
-          {state === "review"
-            ? "We're reviewing your application"
-            : state === "rejected"
-              ? "Your application wasn't approved"
-              : "Your vendor account is suspended"}
+          {state === "rejected"
+            ? "Your application wasn't approved"
+            : "Your vendor account is suspended"}
         </h1>
         <p className="type-body-m text-fg-secondary">{name}</p>
       </div>
-
-      {state === "review" && (
-        <Card className="flex flex-col gap-4 md:p-5">
-          <Timeline label="Application progress">
-            <TimelineStep
-              state="done"
-              title="Application sent"
-              detail={application?.submitted_at ? dateTime(application.submitted_at) : undefined}
-            />
-            <TimelineStep
-              state="current"
-              title="Checking your details"
-              detail="Our team checks your business details, ID and CAC certificate."
-            />
-            <TimelineStep
-              state="upcoming"
-              title="Approved"
-              detail="You can then add dishes and start taking orders."
-              last
-            />
-          </Timeline>
-          <p className="type-body-s text-fg-secondary">
-            We'll update this page when there's a decision. You don't need to
-            do anything for now.
-          </p>
-        </Card>
-      )}
 
       {state === "rejected" && (
         <Reason icon={<TriangleAlert size={20} strokeWidth={2} absoluteStrokeWidth aria-hidden />} title="Reason">
@@ -147,7 +180,7 @@ export default async function VendorPendingPage() {
       </Card>
 
       <div className="flex flex-wrap gap-2">
-        <a href={support} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: state === "review" ? "secondary" : "primary", size: "m" })}>
+        <a href={support} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "primary", size: "m" })}>
           Message support on WhatsApp
         </a>
         <a href={`mailto:${SUPPORT_EMAIL}`} className={buttonClasses({ variant: "ghost", size: "m" })}>

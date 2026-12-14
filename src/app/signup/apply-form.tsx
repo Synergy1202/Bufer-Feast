@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Check } from "lucide-react";
+import { Check, TriangleAlert, Upload } from "lucide-react";
 import Link from "next/link";
 import {
   startTransition,
@@ -9,6 +9,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { Alert } from "@/components/ds/alert";
 import { Button } from "@/components/ds/button";
@@ -18,7 +19,13 @@ import { fieldBoxClasses, TextField } from "@/components/ds/text-field";
 import { GoogleAddressInput } from "@/components/google-address-input";
 import { type ApplyState, applyAsVendor } from "./apply-action";
 
-const STEPS = ["Account", "Kitchen", "Documents", "Bank and terms"] as const;
+const STEPS = [
+  "Account",
+  "Kitchen",
+  "Documents",
+  "Bank details",
+  "Terms & submit",
+] as const;
 
 const VENDOR_TYPES = [
   { value: "home_food", label: "Home kitchen" },
@@ -35,6 +42,17 @@ const ID_TYPES = [
 
 const DOCUMENT_TYPES =
   ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
+
+/** The server refuses documents over 10 MB (see signup/actions.ts). */
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
+function fileSize(bytes: number) {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+type Payout = { bank: string; number: string; name: string };
 
 function SelectField({
   id,
@@ -66,21 +84,108 @@ function SelectField({
   );
 }
 
-function FileField({ id, label, helper }: { id: string; label: string; helper: string }) {
+/**
+ * A file picker shown as an upload box, then as the chosen file with a
+ * Replace link. The real input stays in the form (visually hidden) so the
+ * browser's own validation and FormData still work.
+ */
+function FileField({ id, label, helper }: { id: string; label: string; helper?: string }) {
+  const [file, setFile] = useState<File | null>(null);
+  const tooBig = Boolean(file && file.size > MAX_DOCUMENT_BYTES);
+
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="type-body-s-strong text-fg">
+      <span id={`${id}-label`} className="type-body-s-strong text-fg">
         {label}
+      </span>
+      <label htmlFor={id} className="block cursor-pointer">
+        <input
+          id={id}
+          name={id}
+          type="file"
+          required
+          accept={DOCUMENT_TYPES}
+          aria-labelledby={`${id}-label`}
+          aria-describedby={helper ? `${id}-help` : undefined}
+          className="peer sr-only"
+          onChange={(event) => {
+            const chosen = event.currentTarget.files?.[0] ?? null;
+            event.currentTarget.setCustomValidity(
+              chosen && chosen.size > MAX_DOCUMENT_BYTES
+                ? "This file is larger than 10 MB. Choose a smaller file."
+                : "",
+            );
+            setFile(chosen);
+          }}
+        />
+        {file ? (
+          <span
+            className={cn(
+              "peer-focus-visible:focus-ring flex items-center gap-3 rounded-control border bg-surface p-4",
+              tooBig ? "border-danger" : "border-success",
+            )}
+          >
+            {tooBig ? (
+              <TriangleAlert size={20} strokeWidth={2} absoluteStrokeWidth aria-hidden className="shrink-0 text-danger" />
+            ) : (
+              <Check size={20} strokeWidth={2} absoluteStrokeWidth aria-hidden className="shrink-0 text-success" />
+            )}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="type-body-m-strong truncate text-fg">{file.name}</span>
+              <span className={cn("type-body-s", tooBig ? "text-danger" : "text-fg-secondary")}>
+                {tooBig
+                  ? "Larger than 10 MB. Choose a smaller file."
+                  : `${fileSize(file.size)} · sent with your application`}
+              </span>
+            </span>
+            <span className="type-body-s-strong shrink-0 text-fg-action">Replace</span>
+          </span>
+        ) : (
+          <span className="peer-focus-visible:focus-ring flex items-center gap-3 rounded-control border border-line-strong border-dashed bg-surface p-4 text-fg-secondary hover:bg-quiet">
+            <Upload size={20} strokeWidth={2} absoluteStrokeWidth aria-hidden className="shrink-0" />
+            <span className="type-body-s">
+              <span className="font-semibold text-fg">Choose a file</span> ·
+              PDF, JPG or PNG · up to 10 MB
+            </span>
+          </span>
+        )}
       </label>
-      <input
-        id={id}
-        name={id}
-        type="file"
-        required
-        accept={DOCUMENT_TYPES}
-        className="type-body-s rounded-control border border-line-strong border-dashed bg-surface p-3 text-fg file:mr-3 file:rounded-control file:border-0 file:bg-quiet file:px-3 file:py-2 file:font-semibold file:text-fg"
-      />
-      <p className="type-body-s text-fg-secondary">{helper}</p>
+      {helper && (
+        <p id={`${id}-help`} className="type-body-s text-fg-secondary">
+          {helper}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One document card on the Documents step, laid out like the V02 frame. */
+function DocumentCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="grid gap-4 md:grid-cols-2 md:p-5">
+      <div className="flex flex-col gap-1 md:col-span-2">
+        <h3 className="type-heading-s text-fg">{title}</h3>
+        <p className="type-body-s-strong text-fg">{subtitle}</p>
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+/** A label and value row, as in the commission card on the V03 frame. */
+function TermRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+      <dt className="type-body-s text-fg-secondary">{label}</dt>
+      <dd className="type-body-m-strong text-right text-fg">{value}</dd>
     </div>
   );
 }
@@ -94,6 +199,8 @@ export function ApplyForm() {
   const [reached, setReached] = useState(0);
   const steps = useRef<(HTMLFieldSetElement | null)[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const [payout, setPayout] = useState<Payout>({ bank: "", number: "", name: "" });
 
   useEffect(() => {
     if (state.error) heading.current?.focus();
@@ -115,6 +222,16 @@ export function ApplyForm() {
 
   function go(index: number) {
     if (index > step && !stepIsValid(step)) return;
+    if (index === STEPS.length - 1 && form.current) {
+      // The last step repeats the payout account back for a final check.
+      const data = new FormData(form.current);
+      const text = (name: string) => String(data.get(name) ?? "").trim();
+      setPayout({
+        bank: text("bank_name"),
+        number: text("account_number"),
+        name: text("account_name"),
+      });
+    }
     setStep(index);
     setReached((value) => Math.max(value, index));
     requestAnimationFrame(() => heading.current?.focus());
@@ -124,6 +241,7 @@ export function ApplyForm() {
 
   return (
     <form
+      ref={form}
       action={action}
       encType="multipart/form-data"
       noValidate
@@ -237,21 +355,19 @@ export function ApplyForm() {
       <fieldset ref={(node) => { steps.current[2] = node; }} hidden={step !== 2}>
         <legend className="sr-only">Documents</legend>
         <div className="flex flex-col gap-4">
-          <Card className="grid gap-4 md:grid-cols-2 md:p-5">
-            <h3 className="type-heading-s text-fg md:col-span-2">Identity</h3>
+          <DocumentCard title="Valid ID (required)" subtitle="NIN, driver's licence, passport or voter's card">
             <SelectField id="id_proof_type" label="ID type" placeholder="Choose an ID" options={ID_TYPES} />
             <TextField label="ID number" name="id_proof_number" required maxLength={40} />
             <div className="md:col-span-2">
-              <FileField id="id_document" label="Photo or scan of your ID" helper="PDF, JPG or PNG, up to 10 MB" />
+              <FileField id="id_document" label="Photo or scan of your ID" helper="Make sure every corner and all the text are clear." />
             </div>
-          </Card>
-          <Card className="grid gap-4 md:grid-cols-2 md:p-5">
-            <h3 className="type-heading-s text-fg md:col-span-2">Business registration</h3>
+          </DocumentCard>
+          <DocumentCard title="CAC certificate (required)" subtitle="Business name or company registration">
             <TextField label="CAC registration number" name="cac_number" required maxLength={40} placeholder="RC or BN number" />
             <div className="md:col-span-2">
-              <FileField id="cac_document" label="CAC certificate" helper="PDF, JPG or PNG, up to 10 MB" />
+              <FileField id="cac_document" label="CAC certificate" />
             </div>
-          </Card>
+          </DocumentCard>
           <p className="type-body-s text-fg-secondary">
             Documents are stored privately and only our review team can see
             them.
@@ -260,32 +376,62 @@ export function ApplyForm() {
       </fieldset>
 
       <fieldset ref={(node) => { steps.current[3] = node; }} hidden={step !== 3}>
-        <legend className="sr-only">Bank and terms</legend>
-        <div className="flex flex-col gap-4">
-          <Card className="grid gap-4 md:grid-cols-2 md:p-5">
-            <h3 className="type-heading-s text-fg md:col-span-2">Bank account for payouts</h3>
-            <TextField label="Bank" name="bank_name" maxLength={80} />
-            <TextField label="Account number" name="account_number" inputMode="numeric" pattern="\d{10}" maxLength={10} helper="10 digits" />
-            <TextField label="Account name" name="account_name" maxLength={120} className="md:col-span-2" />
-            <p className="type-body-s text-fg-secondary md:col-span-2">
-              Optional now. You'll need it before your first payout.
-            </p>
-          </Card>
+        <legend className="sr-only">Bank details</legend>
+        <Card className="grid gap-4 md:grid-cols-2 md:p-5">
+          <h3 className="type-heading-s text-fg md:col-span-2">Payout account</h3>
+          <TextField label="Bank" name="bank_name" maxLength={80} />
+          <TextField label="Account number" name="account_number" inputMode="numeric" pattern="\d{10}" maxLength={10} helper="10 digits" />
+          <TextField label="Account name" name="account_name" maxLength={120} className="md:col-span-2" helper="Use an account in your own name or your business's registered name." />
+          <p className="type-body-s text-fg-secondary md:col-span-2">
+            Optional now. You'll need it before your first payout.
+          </p>
+        </Card>
+      </fieldset>
+
+      <fieldset ref={(node) => { steps.current[4] = node; }} hidden={step !== 4}>
+        <legend className="sr-only">Terms and submit</legend>
+        <div className="grid gap-4 md:grid-cols-2 md:items-start">
           <Card className="flex flex-col gap-3 md:p-5">
-            <h3 className="type-heading-s text-fg">Terms</h3>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="type-heading-s text-fg">Payout account</h3>
+              <button type="button" onClick={() => go(3)} className="focus-ring type-body-s-strong rounded-sm text-fg-action underline">
+                Change
+              </button>
+            </div>
+            {payout.number || payout.bank ? (
+              <dl className="flex flex-col gap-2">
+                <TermRow label="Bank" value={payout.bank || "Not given"} />
+                <TermRow
+                  label="Account number"
+                  value={payout.number ? `•••• •••• ${payout.number.slice(-2)}` : "Not given"}
+                />
+                <TermRow label="Account name" value={payout.name || "Not given"} />
+              </dl>
+            ) : (
+              <p className="type-body-m text-fg-secondary">
+                Not added yet. You can add it later, before your first payout.
+              </p>
+            )}
+          </Card>
+          <Card className="flex flex-col gap-4 md:p-5">
+            <h3 className="type-heading-s text-fg">Platform commission</h3>
+            <dl className="flex flex-col gap-2">
+              <TermRow label="Commission" value="10% of every completed order" />
+              <TermRow label="Set by" value="Bufer Feast" />
+            </dl>
             <Checkbox
               name="commission_terms"
               value="accepted"
               required
-              label="I understand that Bufer Feast charges a 10% commission on every completed order, and I agree to the applicable terms and conditions."
+              label="I accept the 10% platform commission and the applicable terms and conditions."
             />
-            <p className="type-body-s text-fg-secondary">
-              After you send this, confirm your email. Our team then reviews
-              your details, usually within a few working days, and you can
-              start adding dishes once you're approved.
-            </p>
           </Card>
         </div>
+        <p className="type-body-s mt-4 text-fg-secondary">
+          After you submit, confirm your email. Our team then reviews your
+          details, usually within a few working days, and you can start adding
+          dishes once you're approved.
+        </p>
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -297,7 +443,7 @@ export function ApplyForm() {
           <span />
         )}
         <Button type="submit" disabled={pending}>
-          {last ? (pending ? "Sending application…" : "Send application") : `Continue to ${STEPS[step + 1].toLowerCase()}`}
+          {last ? (pending ? "Submitting…" : "Submit for review") : `Continue to ${STEPS[step + 1].toLowerCase()}`}
         </Button>
       </div>
     </form>

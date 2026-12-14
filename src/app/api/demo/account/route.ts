@@ -4,7 +4,7 @@ import { isDemoMode } from "@/lib/demo/mode";
 
 export const dynamic = "force-dynamic";
 
-/** Demo mode only: the role and status of a demo account, for the middleware. */
+/** Demo mode only: the role and status of a demo account, for the proxy (src/proxy.ts). */
 export async function GET(request: Request) {
   if (!isDemoMode()) return new NextResponse(null, { status: 404 });
   const id = new URL(request.url).searchParams.get("id");
