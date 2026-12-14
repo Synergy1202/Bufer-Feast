@@ -6,6 +6,7 @@ export type AdminAuditAction =
   | "vendor_approved"
   | "vendor_rejected"
   | "vendor_suspended"
+  | "vendor_changes_requested"
   | "vendor_document_viewed"
   | "customer_account_reviewed"
   | "order_reviewed"

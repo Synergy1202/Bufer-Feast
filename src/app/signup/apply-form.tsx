@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Check, TriangleAlert, Upload } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import {
   startTransition,
@@ -16,6 +16,7 @@ import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { Checkbox } from "@/components/ds/checkbox";
 import { fieldBoxClasses, TextField } from "@/components/ds/text-field";
+import { FileField } from "@/components/document-file-field";
 import { GoogleAddressInput } from "@/components/google-address-input";
 import { type ApplyState, applyAsVendor } from "./apply-action";
 
@@ -39,18 +40,6 @@ const ID_TYPES = [
   { value: "international_passport", label: "International passport" },
   { value: "voters_card", label: "Voter's card" },
 ];
-
-const DOCUMENT_TYPES =
-  ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
-
-/** The server refuses documents over 10 MB (see signup/actions.ts). */
-const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
-
-function fileSize(bytes: number) {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 type Payout = { bank: string; number: string; name: string };
 
@@ -80,81 +69,6 @@ function SelectField({
           </option>
         ))}
       </select>
-    </div>
-  );
-}
-
-/**
- * A file picker shown as an upload box, then as the chosen file with a
- * Replace link. The real input stays in the form (visually hidden) so the
- * browser's own validation and FormData still work.
- */
-function FileField({ id, label, helper }: { id: string; label: string; helper?: string }) {
-  const [file, setFile] = useState<File | null>(null);
-  const tooBig = Boolean(file && file.size > MAX_DOCUMENT_BYTES);
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span id={`${id}-label`} className="type-body-s-strong text-fg">
-        {label}
-      </span>
-      <label htmlFor={id} className="block cursor-pointer">
-        <input
-          id={id}
-          name={id}
-          type="file"
-          required
-          accept={DOCUMENT_TYPES}
-          aria-labelledby={`${id}-label`}
-          aria-describedby={helper ? `${id}-help` : undefined}
-          className="peer sr-only"
-          onChange={(event) => {
-            const chosen = event.currentTarget.files?.[0] ?? null;
-            event.currentTarget.setCustomValidity(
-              chosen && chosen.size > MAX_DOCUMENT_BYTES
-                ? "This file is larger than 10 MB. Choose a smaller file."
-                : "",
-            );
-            setFile(chosen);
-          }}
-        />
-        {file ? (
-          <span
-            className={cn(
-              "peer-focus-visible:focus-ring flex items-center gap-3 rounded-control border bg-surface p-4",
-              tooBig ? "border-danger" : "border-success",
-            )}
-          >
-            {tooBig ? (
-              <TriangleAlert size={20} strokeWidth={2} absoluteStrokeWidth aria-hidden className="shrink-0 text-danger" />
-            ) : (
-              <Check size={20} strokeWidth={2} absoluteStrokeWidth aria-hidden className="shrink-0 text-success" />
-            )}
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="type-body-m-strong truncate text-fg">{file.name}</span>
-              <span className={cn("type-body-s", tooBig ? "text-danger" : "text-fg-secondary")}>
-                {tooBig
-                  ? "Larger than 10 MB. Choose a smaller file."
-                  : `${fileSize(file.size)} · sent with your application`}
-              </span>
-            </span>
-            <span className="type-body-s-strong shrink-0 text-fg-action">Replace</span>
-          </span>
-        ) : (
-          <span className="peer-focus-visible:focus-ring flex items-center gap-3 rounded-control border border-line-strong border-dashed bg-surface p-4 text-fg-secondary hover:bg-quiet">
-            <Upload size={20} strokeWidth={2} absoluteStrokeWidth aria-hidden className="shrink-0" />
-            <span className="type-body-s">
-              <span className="font-semibold text-fg">Choose a file</span> ·
-              PDF, JPG or PNG · up to 10 MB
-            </span>
-          </span>
-        )}
-      </label>
-      {helper && (
-        <p id={`${id}-help`} className="type-body-s text-fg-secondary">
-          {helper}
-        </p>
-      )}
     </div>
   );
 }
@@ -243,7 +157,6 @@ export function ApplyForm() {
     <form
       ref={form}
       action={action}
-      encType="multipart/form-data"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();

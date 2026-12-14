@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/server/auth";
 import { adminClient } from "@/lib/server/admin";
 import { recordAdminAudit } from "@/lib/server/audit";
+import { changeItems } from "@/lib/vendor-changes";
 
 function validateUserId(userId: string) {
   if (!userId || typeof userId !== "string") {
@@ -248,6 +249,53 @@ export async function suspendVendor(
     targetUserId: userId,
     targetApplicationUserId: userId,
     notes: suspensionReason,
+  });
+
+  refreshAdminPages();
+}
+
+/**
+ * Asks a pending applicant to send part of their application again, instead
+ * of rejecting it. The application stays pending; the vendor sees the note
+ * on /vendor/pending and can upload new files there.
+ */
+export async function requestVendorChanges(
+  userId: string,
+  items: string[],
+  note: string,
+): Promise<void> {
+  const adminUser = await requireAdmin();
+  const message = cleanReason(note);
+  const requested = changeItems(items);
+  if (requested.length === 0) {
+    throw new Error("Choose at least one document to request again.");
+  }
+  const application = await getApplication(userId);
+  if (application.status !== "pending_review" && application.status !== "pending") {
+    throw new Error("Changes can only be requested on applications waiting for review.");
+  }
+
+  const { error } = await adminClient()
+    .from("fernami_vendor_applications")
+    .update({
+      changes_requested_at: new Date().toISOString(),
+      changes_requested_by: adminUser.id,
+      changes_requested_note: message,
+      changes_requested_items: requested,
+    })
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(`Could not request changes: ${error.message}`);
+  }
+
+  await recordAdminAudit({
+    adminUserId: adminUser.id,
+    action: "vendor_changes_requested",
+    targetUserId: userId,
+    targetApplicationUserId: userId,
+    notes: message,
+    metadata: { items: requested },
   });
 
   refreshAdminPages();

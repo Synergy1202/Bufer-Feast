@@ -9,7 +9,13 @@ import { Alert } from "@/components/ds/alert";
 import { dateTime, SUPPORT_EMAIL, whatsappLink } from "@/lib/order-status";
 import { adminClient } from "@/lib/server/admin";
 import { verifiedCustomer } from "@/lib/server/auth";
+import {
+  CHANGE_ITEMS,
+  changeItems,
+  hasOpenChangeRequest,
+} from "@/lib/vendor-changes";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
+import { ChangesForm } from "./changes-form";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +38,10 @@ type ApplicationRecord = {
   reviewed_at: string | null;
   submitted_at: string | null;
   account_number: string | null;
+  resubmitted_at?: string | null;
+  changes_requested_at?: string | null;
+  changes_requested_note?: string | null;
+  changes_requested_items?: string[] | null;
 };
 
 export default async function VendorPendingPage() {
@@ -53,7 +63,9 @@ export default async function VendorPendingPage() {
 
   const { data: applicationData, error: applicationError } = await admin
     .from("fernami_vendor_applications")
-    .select("business_name, status, rejection_reason, suspension_reason, reviewed_at, submitted_at, account_number")
+    // "*" rather than a column list so this page still works before the
+    // change-request columns exist (supabase/migrations/202612140001_…).
+    .select("*")
     .eq("user_id", customer.id)
     .maybeSingle();
   if (applicationError) {
@@ -74,6 +86,47 @@ export default async function VendorPendingPage() {
   const support = whatsappLink(
     `Hello Bufer Feast, I'm asking about the vendor application for ${name}.`,
   );
+
+  if (state === "review" && hasOpenChangeRequest(application)) {
+    const items = changeItems(application?.changes_requested_items);
+    const count = items.length;
+    const unchanged = [
+      "Business details",
+      "kitchen location",
+      ...(Object.keys(CHANGE_ITEMS) as (keyof typeof CHANGE_ITEMS)[])
+        .filter((item) => !items.includes(item))
+        .map((item) => CHANGE_ITEMS[item].label),
+      ...(application?.account_number ? ["bank account"] : []),
+    ];
+
+    return (
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-4 py-6 md:py-10">
+        <h1 className="type-heading-l text-fg">Application needs changes</h1>
+
+        <Alert
+          tone="warning"
+          title={`Our team asked for ${count} change${count === 1 ? "" : "s"}`}
+        >
+          “{application?.changes_requested_note}”
+          {application?.changes_requested_at && (
+            <span className="text-fg-secondary">
+              {" "}
+              — Bufer Feast review team, {dateTime(application.changes_requested_at)}
+            </span>
+          )}
+        </Alert>
+
+        <ChangesForm items={items} unchanged={unchanged} />
+
+        <p className="type-body-s text-fg-secondary">
+          Questions?{" "}
+          <a href={support} target="_blank" rel="noopener noreferrer" className="focus-ring rounded-sm font-semibold text-fg-action underline">
+            Message support on WhatsApp
+          </a>
+        </p>
+      </div>
+    );
+  }
 
   if (state === "review") {
     // The review is one decision on the whole application, so every part
@@ -105,6 +158,7 @@ export default async function VendorPendingPage() {
           </div>
           <p className="type-body-m text-fg-secondary">
             {application?.submitted_at ? `Submitted ${dateTime(application.submitted_at)}. ` : ""}
+            {application?.resubmitted_at ? `New files sent ${dateTime(application.resubmitted_at)}. ` : ""}
             Our team checks your ID, CAC certificate, bank account name and
             kitchen location.
           </p>

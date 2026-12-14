@@ -13,6 +13,7 @@ export const DEMO_IDS = {
   vendor2: "d0000000-0000-4000-8000-000000000012",
   vendor3: "d0000000-0000-4000-8000-000000000013",
   applicant: "d0000000-0000-4000-8000-000000000021",
+  applicant2: "d0000000-0000-4000-8000-000000000022",
   admin: "d0000000-0000-4000-8000-000000000031",
 } as const;
 
@@ -22,6 +23,7 @@ export const DEMO_ACCOUNTS = [
   { id: DEMO_IDS.vendor, label: "Vendor", name: "Mama Tolu's Kitchen", note: "Approved kitchen with new, in-progress and past orders" },
   { id: DEMO_IDS.vendor2, label: "Vendor", name: "Bukka Republic", note: "A second, quieter kitchen" },
   { id: DEMO_IDS.applicant, label: "Vendor applicant", name: "Chops by Ada", note: "Application waiting for review" },
+  { id: DEMO_IDS.applicant2, label: "Vendor applicant", name: "Musa's Suya Spot", note: "Asked to send a clearer ID photo" },
   { id: DEMO_IDS.admin, label: "Admin", name: "Bufer Feast admin", note: "Reviews vendor applications and sees all orders" },
 ] as const;
 
@@ -50,7 +52,7 @@ function at(days: number, time = "12:00") {
 }
 
 export function demoSeed(): Record<string, Row[]> {
-  const { customer, customer2, vendor, vendor2, vendor3, applicant, admin } = DEMO_IDS;
+  const { customer, customer2, vendor, vendor2, vendor3, applicant, applicant2, admin } = DEMO_IDS;
 
   const users: Row[] = [
     { id: customer, email: "kemi@example.com", user_metadata: { full_name: "Kemi Adeyemi" } },
@@ -59,6 +61,7 @@ export function demoSeed(): Record<string, Row[]> {
     { id: vendor2, email: "femi@example.com", user_metadata: { full_name: "Femi Bello" } },
     { id: vendor3, email: "basira@example.com", user_metadata: { full_name: "Basira Lawal" } },
     { id: applicant, email: "ada@example.com", user_metadata: { full_name: "Ada Nwosu" } },
+    { id: applicant2, email: "musa@example.com", user_metadata: { full_name: "Musa Garba" } },
     { id: admin, email: "admin@example.com", user_metadata: { full_name: "Bufer Feast admin" } },
   ].map((user) => ({ ...user, created_at: at(-60) }));
 
@@ -100,6 +103,12 @@ export function demoSeed(): Record<string, Row[]> {
       location: "Ikeja GRA, Lagos", location_latitude: 6.5786, location_longitude: 3.3515,
       created_at: at(-2),
     }),
+    kitchen({
+      id: applicant2, email: "musa@example.com", full_name: "Musa Garba", phone: "08000000022",
+      business_name: "Musa's Suya Spot", vendor_type: "local_dish", status: "pending", is_open: false,
+      location: "Allen Avenue, Ikeja, Lagos", location_latitude: 6.6018, location_longitude: 3.3515,
+      created_at: at(-4),
+    }),
     { id: admin, email: "admin@example.com", full_name: "Bufer Feast admin", role: "admin", status: "active", created_at: at(-90) },
   ];
 
@@ -125,6 +134,11 @@ export function demoSeed(): Record<string, Row[]> {
     application({ user_id: vendor2, business_name: "Bukka Republic", full_name: "Femi Bello", email: "femi@example.com", phone: "08000000012", vendor_type: "restaurant", location: "Admiralty Way, Lekki Phase 1, Lagos", status: "approved", submitted_at: at(-62), reviewed_at: at(-60), created_at: at(-62) }),
     application({ user_id: vendor3, business_name: "Iya Basira Local Pot", full_name: "Basira Lawal", email: "basira@example.com", phone: "08000000013", vendor_type: "local_dish", location: "Bode Thomas, Surulere, Lagos", status: "approved", submitted_at: at(-62), reviewed_at: at(-60), created_at: at(-62) }),
     application({ user_id: applicant, business_name: "Chops by Ada", full_name: "Ada Nwosu", email: "ada@example.com", phone: "08000000021", vendor_type: "home_food", location: "Ikeja GRA, Lagos", status: "pending_review", submitted_at: at(-2), created_at: at(-2) }),
+    application({
+      user_id: applicant2, business_name: "Musa's Suya Spot", full_name: "Musa Garba", email: "musa@example.com", phone: "08000000022", vendor_type: "local_dish", location: "Allen Avenue, Ikeja, Lagos", status: "pending_review", submitted_at: at(-4), created_at: at(-4),
+      changes_requested_at: at(-1, "10:20"), changes_requested_by: admin, changes_requested_items: ["id_document"],
+      changes_requested_note: "The ID photo is blurred. Please upload a clearer photo of the front of your ID.",
+    }),
   ];
 
   const dish = (n: number, row: Row): Row => ({

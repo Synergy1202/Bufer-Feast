@@ -1,8 +1,15 @@
 import { requireAdmin } from "@/lib/server/auth";
 import { adminClient } from "@/lib/server/admin";
 import {
+  CHANGE_ITEMS,
+  changeItems,
+  hasOpenChangeRequest,
+  isChangeItem,
+} from "@/lib/vendor-changes";
+import {
   approveVendor,
   rejectVendor,
+  requestVendorChanges,
   suspendVendor,
 } from "./actions";
 
@@ -55,6 +62,13 @@ export default async function VendorApplicationsPage() {
             const isPending =
               application.status === "pending_review" ||
               application.status === "pending";
+
+            const changeRequestOpen =
+              isPending && hasOpenChangeRequest(application);
+
+            const requestedItems = changeItems(
+              application.changes_requested_items,
+            );
 
             const isApproved =
               application.status === "approved" ||
@@ -149,6 +163,15 @@ export default async function VendorApplicationsPage() {
                         }
                       />
 
+                      {application.resubmitted_at && (
+                        <Detail
+                          label="Resubmitted"
+                          value={new Date(
+                            application.resubmitted_at,
+                          ).toLocaleString()}
+                        />
+                      )}
+
                       {application.reviewed_at && (
                         <Detail
                           label="Reviewed"
@@ -202,6 +225,33 @@ export default async function VendorApplicationsPage() {
                         )}
                       </div>
                     </div>
+
+                    {/* Open request for changes */}
+                    {changeRequestOpen && (
+                      <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                        <p className="text-xs font-bold uppercase tracking-wide text-amber-800">
+                          Changes requested
+                          {application.changes_requested_at &&
+                            ` · ${new Date(
+                              application.changes_requested_at,
+                            ).toLocaleString()}`}
+                        </p>
+
+                        <p className="mt-2 text-sm font-semibold text-amber-950">
+                          {requestedItems
+                            .map((item) => CHANGE_ITEMS[item].label)
+                            .join(", ")}
+                        </p>
+
+                        <p className="mt-1 text-sm leading-6 text-amber-950">
+                          {application.changes_requested_note}
+                        </p>
+
+                        <p className="mt-2 text-xs text-amber-800">
+                          Waiting for the vendor to send new files.
+                        </p>
+                      </div>
+                    )}
 
                     {/* Saved rejection reason */}
                     {application.rejection_reason && (
@@ -265,6 +315,73 @@ export default async function VendorApplicationsPage() {
                             Approve Vendor
                           </button>
                         </form>
+
+                        {!changeRequestOpen && (
+                          <form
+                            action={async (formData) => {
+                              "use server";
+
+                              await requestVendorChanges(
+                                application.user_id,
+                                formData
+                                  .getAll("items")
+                                  .filter(isChangeItem),
+                                String(formData.get("note") || ""),
+                              );
+                            }}
+                            className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+                          >
+                            <fieldset>
+                              <legend className="mb-2 text-sm font-bold text-amber-900">
+                                Ask for new files
+                              </legend>
+
+                              {Object.entries(CHANGE_ITEMS).map(
+                                ([value, item]) => (
+                                  <label
+                                    key={value}
+                                    className="flex items-center gap-2 py-1 text-sm text-amber-950"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      name="items"
+                                      value={value}
+                                      className="h-4 w-4 accent-amber-600"
+                                    />
+                                    {item.label}
+                                  </label>
+                                ),
+                              )}
+                            </fieldset>
+
+                            <div>
+                              <label
+                                htmlFor={`changes-${application.user_id}`}
+                                className="mb-2 block text-sm font-bold text-amber-900"
+                              >
+                                Message to the vendor
+                              </label>
+
+                              <textarea
+                                id={`changes-${application.user_id}`}
+                                name="note"
+                                required
+                                minLength={5}
+                                maxLength={2000}
+                                rows={3}
+                                placeholder="For example: The ID photo is blurred. Please upload a clearer photo of the front of your ID."
+                                className="w-full rounded-lg border border-amber-200 bg-white px-3 py-3 text-sm text-amber-950 outline-none placeholder:text-amber-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
+                              />
+                            </div>
+
+                            <button
+                              type="submit"
+                              className="w-full rounded-xl bg-amber-600 px-4 py-3 font-bold text-white transition hover:bg-amber-700"
+                            >
+                              Request Changes
+                            </button>
+                          </form>
+                        )}
 
                         <form
                           action={async (formData) => {
