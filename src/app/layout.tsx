@@ -69,7 +69,13 @@ export default async function RootLayout({
       className={`${dmSans.variable} ${poppins.variable}`}
       data-scroll-behavior="smooth"
     >
-      <body className="flex min-h-screen flex-col bg-[#0a0a0a] text-white antialiased">
+      {/* Browser extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes
+          to <body> before React hydrates. This only ignores attribute differences
+          on <body> itself, not on anything inside it. */}
+      <body
+        suppressHydrationWarning
+        className="flex min-h-screen flex-col bg-[#0a0a0a] text-white antialiased"
+      >
         <CartProvider>
           <a
             href="#main-content"
