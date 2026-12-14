@@ -16,10 +16,12 @@ function isProtectedRoute(pathname: string) {
   );
 }
 
+// Sign-in and account-creation pages that signed-in users are sent away from.
+// /signup (vendor applications) isn't one: the page itself tells a signed-in
+// customer what to do, and sends vendors to their dashboard.
 function isAuthPage(pathname: string) {
   return (
     pathname.startsWith("/login") ||
-    pathname.startsWith("/signup") ||
     pathname.startsWith("/register") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password")
