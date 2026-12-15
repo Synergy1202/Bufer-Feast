@@ -48,11 +48,15 @@ The existing Supabase SMTP configuration remains responsible for signup confirma
 
 After changing Vercel environment variables, redeploy the testing project.
 
-## Database migration
+## Database migrations
 
-Run `supabase/migrations/202611130001_vendor_reapplication_security.sql` in the testing Supabase SQL editor after reviewing it. It adds vendor application history and reapplication fields, a server-only reapplication function, and triggers that prevent authenticated clients from changing profile roles/statuses or vendor review fields.
+The PR contains three migrations. The filename previously referenced in this guide (`202611130001_vendor_reapplication_security.sql`) does not exist in this branch. Review and apply the actual files in timestamp order in the testing Supabase project only:
 
-The migration preserves existing profiles and applications. It seeds a first history row for existing vendor applications. It does not replace the existing RLS policies on `profiles` or `fernami_vendor_applications`; those policies must be inspected in the testing Supabase project before sign-off. The new history table has RLS enabled with no client policies, and server-only triggers/functions protect privileged changes.
+1. `supabase/migrations/20261113144123_vendor_reapplication_security.sql` adds vendor application history and reapplication fields, creates the server-only reapplication and review functions, and adds triggers that protect profile roles/statuses and vendor review fields.
+2. `supabase/migrations/20261113144223_profile_service_role_and_trigger_permissions.sql` grants the service role the profile write permissions needed by server-side registration and revokes direct execution of internal trigger functions.
+3. `supabase/migrations/20261113144307_secure_public_vendor_directory_view.sql` grants the public directory's required profile columns to `anon`, adds a constrained public vendor profile policy, and makes the directory view use caller permissions.
+
+Before applying them, inspect the existing RLS policies and table/view definitions in the testing project. The first migration assumes the existing `profiles` and `fernami_vendor_applications` tables and their referenced columns already exist. It creates the history table with RLS enabled and no client policies. Do not apply these migrations to production as part of this testing setup.
 
 ## Manual verification still required
 
