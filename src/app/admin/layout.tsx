@@ -5,6 +5,7 @@ import {
   LogOut,
   ShieldCheck,
   ShoppingBag,
+  Store,
   Users,
 } from "lucide-react";
 
@@ -50,6 +51,14 @@ export default function AdminLayout({
           >
             <ClipboardCheck size={18} />
             Vendor Applications
+          </Link>
+
+          <Link
+            href="/admin/vendors"
+            className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-gray-800 hover:text-white"
+          >
+            <Store size={18} />
+            Vendors
           </Link>
 
           <Link
