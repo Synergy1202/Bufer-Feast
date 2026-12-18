@@ -5,7 +5,9 @@ import {
   ChartColumn,
   CookingPot,
   Flag,
+  HandCoins,
   LayoutGrid,
+  LifeBuoy,
   LogOut,
   ReceiptText,
   ShieldCheck,
@@ -31,9 +33,11 @@ const LINKS = [
   { href: "/admin/customers", label: "Customers", Icon: Users },
   { href: "/admin/orders", label: "Orders", Icon: ReceiptText },
   { href: "/admin/problems", label: "Problems", Icon: Flag, badge: "openProblems" },
+  { href: "/admin/support", label: "Support", Icon: LifeBuoy, badge: "openSupport" },
   { href: "/admin/catalogue", label: "Catalogue", Icon: CookingPot },
   { href: "/admin/logistics", label: "Logistics", Icon: Truck },
   { href: "/admin/financials", label: "Financials", Icon: Wallet },
+  { href: "/admin/payouts", label: "Payouts", Icon: HandCoins },
   { href: "/admin/reports", label: "Reports", Icon: ChartColumn },
 ] as const;
 

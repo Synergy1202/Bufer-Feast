@@ -7,6 +7,7 @@ import { isCancelled } from "@/lib/order-status";
 import { adminClient } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
 import { countOpenProblems } from "@/lib/server/order-problems";
+import { countOpenSupport } from "@/lib/server/support";
 import { hasOpenChangeRequest } from "@/lib/vendor-changes";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
 import {
@@ -92,7 +93,10 @@ export default async function AdminOverviewPage({
   const awaitingKitchen = paid.filter(
     (order) => order.status === "pending",
   ).length;
-  const openProblems = await countOpenProblems(client);
+  const [openProblems, openSupport] = await Promise.all([
+    countOpenProblems(client),
+    countOpenSupport(client),
+  ]);
 
   const statusRows = [
     { label: "Awaiting vendor", statuses: ["pending"], tone: "warning" },
@@ -226,6 +230,16 @@ export default async function AdminOverviewPage({
               {openProblems === 1
                 ? "Resolve 1 order problem"
                 : `Resolve ${openProblems} order problems`}
+            </Link>
+          )}
+          {openSupport > 0 && (
+            <Link
+              href="/admin/support"
+              className={buttonClasses({ variant: "secondary", size: "m", className: WRAP })}
+            >
+              {openSupport === 1
+                ? "Answer 1 support message"
+                : `Answer ${openSupport} support messages`}
             </Link>
           )}
           <Link

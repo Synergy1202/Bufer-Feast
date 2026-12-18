@@ -2,6 +2,7 @@ import "server-only";
 import { adminClient } from "@/lib/server/admin";
 import { authClient, verifiedCustomer } from "@/lib/server/auth";
 import { countOpenProblems } from "@/lib/server/order-problems";
+import { countOpenSupport } from "@/lib/server/support";
 
 export type AdminShellData = {
   name: string;
@@ -10,6 +11,8 @@ export type AdminShellData = {
   pendingVendors: number;
   /** Problems customers reported that no admin has resolved yet. */
   openProblems: number;
+  /** Contact Support messages no admin has closed. */
+  openSupport: number;
 };
 
 /**
@@ -28,12 +31,13 @@ export async function adminShellData(): Promise<AdminShellData | null> {
     if (profile?.role !== "admin" || profile.status !== "active") return null;
 
     const admin = adminClient();
-    const [{ count }, openProblems] = await Promise.all([
+    const [{ count }, openProblems, openSupport] = await Promise.all([
       admin
         .from("fernami_vendor_applications")
         .select("user_id", { count: "exact", head: true })
         .in("status", ["pending_review", "pending"]),
       countOpenProblems(admin),
+      countOpenSupport(admin),
     ]);
 
     return {
@@ -41,6 +45,7 @@ export async function adminShellData(): Promise<AdminShellData | null> {
       email: (profile.email as string | null) ?? null,
       pendingVendors: count ?? 0,
       openProblems,
+      openSupport,
     };
   } catch {
     return null;

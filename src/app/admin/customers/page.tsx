@@ -189,10 +189,18 @@ export default async function AdminCustomersPage({
       </Table>
 
       <Card className="flex flex-col gap-1 p-5">
-        <h2 className="type-heading-s">Open support messages</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="type-heading-s">Open support messages</h2>
+          <Link
+            href="/admin/support"
+            className="focus-ring type-body-s-strong rounded-control text-fg-action hover:underline"
+          >
+            Open the support inbox
+          </Link>
+        </div>
         <p className="type-caption text-fg-secondary">
-          Sent from the Support page. Reply by email; marking them as handled
-          isn't built yet.
+          Sent from the Contact Support page. Open one to reply, add notes and
+          close it.
         </p>
         {supportResult.error ? (
           <p className="type-body-s mt-2 text-danger">Support messages couldn't be loaded.</p>
@@ -206,7 +214,12 @@ export default async function AdminCustomersPage({
                 className="flex flex-wrap items-start gap-x-4 gap-y-2 border-line border-t py-3 first:border-t-0"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="type-body-m-strong text-fg">{request.subject || "No subject"}</span>
+                  <Link
+                    href={`/admin/support/${request.id}`}
+                    className="focus-ring type-body-m-strong self-start rounded-control text-fg hover:underline"
+                  >
+                    {request.subject || "No subject"}
+                  </Link>
                   <span className="type-caption text-fg-secondary">
                     {nameByEmail.get(emailKey(request.email)) || "Not a customer account"} · {request.email} ·{" "}
                     {shortDateTime(request.created_at)}

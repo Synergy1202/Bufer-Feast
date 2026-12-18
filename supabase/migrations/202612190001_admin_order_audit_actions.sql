@@ -8,6 +8,8 @@
 --     (admin order page).
 --   'order_problem_resolved': an admin resolved a problem a customer
 --     reported on an order (/admin/problems).
+--   'payout_recorded': an admin recorded a bank transfer sent to a
+--     kitchen (/admin/payouts).
 --
 -- If admin_audit_logs.action has a CHECK constraint listing the allowed
 -- actions, it is replaced with one that also allows the new actions. If there
@@ -52,6 +54,7 @@ BEGIN
         'dish_restored',
         'refund_recorded',
         'order_problem_resolved',
+        'payout_recorded',
         'support_ticket_updated'
       ));
   END IF;

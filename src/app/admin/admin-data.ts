@@ -1,5 +1,8 @@
 import "server-only";
+import { COMMISSION_RATE, commissionOn } from "@/lib/earnings";
 import { adminClient } from "@/lib/server/admin";
+
+export { COMMISSION_RATE };
 
 export const VENDOR_TYPES: Record<string, string> = {
   home_food: "Home kitchen",
@@ -104,20 +107,16 @@ export function isPaid(order: Pick<AdminOrder, "payment_status">) {
   return order.payment_status === "paid";
 }
 
-// The commission vendors agree to when they apply (as on /vendor/settlements).
-// Provisional: the final rate isn't decided.
-export const COMMISSION_RATE = 0.1;
-
 /**
  * How a paid order's money divides. Paystack pays everything into Bufer
- * Feast's account; kitchens are paid out separately, which the app doesn't
- * record yet. A cancelled order has no commission or kitchen share.
+ * Feast's account; kitchens are paid by bank transfer, recorded on
+ * /admin/payouts. A cancelled order has no commission or kitchen share.
  */
 export function paymentSplit(order: Pick<AdminOrder, "total_price" | "delivery_fee" | "status">) {
   const items = Number(order.total_price ?? 0);
   const delivery = Number(order.delivery_fee ?? 0);
   const cancelled = order.status === "cancelled" || order.status === "canceled";
-  const commission = cancelled ? 0 : Math.round(items * COMMISSION_RATE);
+  const commission = cancelled ? 0 : commissionOn(items);
   return {
     collected: items + delivery,
     items,

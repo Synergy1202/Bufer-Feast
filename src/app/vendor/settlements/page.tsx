@@ -2,17 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card } from "@/components/ds/card";
 import { chipClasses } from "@/components/ds/chip";
+import { commissionOn, isEarned, isInProgress, kitchenShareOf } from "@/lib/earnings";
 import { naira } from "@/lib/menu-rules";
 import { deliveryWhen, orderReference, whatsappLink } from "@/lib/order-status";
+import { adminClient } from "@/lib/server/admin";
+import { loadPayouts } from "@/lib/server/payouts";
+import { refundDay } from "@/lib/server/refunds";
 import { currentWeek, lagosDay, loadVendorOrders } from "../vendor-orders";
 import { VendorPage } from "../vendor-page";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Earnings" };
-
-// The rate vendors accept when they apply (src/app/signup/page.tsx).
-const COMMISSION_RATE = 0.1;
 
 const PERIODS = [
   { id: "week", label: "This week" },
@@ -25,10 +26,17 @@ export default async function EarningsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ orders }, query] = await Promise.all([
+  const [{ vendor, orders }, query] = await Promise.all([
     loadVendorOrders(),
     searchParams,
   ]);
+  // Read through the server: kitchens can't read the payouts table directly.
+  const { payouts, available: payoutsAvailable } = await loadPayouts(adminClient(), vendor.id);
+  const earnedAllTime = orders
+    .filter((order) => isEarned(order.status))
+    .reduce((sum, order) => sum + kitchenShareOf(Number(order.total_price || 0)), 0);
+  const paidAllTime = payouts.reduce((sum, payout) => sum + payout.amount, 0);
+  const toBePaid = Math.max(0, Math.round((earnedAllTime - paidAllTime) * 100) / 100);
   const period =
     PERIODS.find((option) => option.id === query.period)?.id ?? "week";
   const week = currentWeek();
@@ -43,22 +51,15 @@ export default async function EarningsPage({
 
   // Commission applies to completed orders, so only delivered ones count.
   const delivered = orders
-    .filter(
-      (order) =>
-        (order.status === "delivered" || order.status === "completed") &&
-        inPeriod(lagosDay(order.scheduled_time)),
-    )
+    .filter((order) => isEarned(order.status) && inPeriod(lagosDay(order.scheduled_time)))
     .reverse();
   const sales = delivered.reduce(
     (sum, order) => sum + Number(order.total_price || 0),
     0,
   );
-  const commission = Math.round(sales * COMMISSION_RATE);
+  const commission = commissionOn(sales);
   const upcoming = orders.filter(
-    (order) =>
-      ["confirmed", "preparing", "ready", "out_for_delivery"].includes(
-        order.status,
-      ) && inPeriod(lagosDay(order.scheduled_time)),
+    (order) => isInProgress(order.status) && inPeriod(lagosDay(order.scheduled_time)),
   );
   const upcomingSales = upcoming.reduce(
     (sum, order) => sum + Number(order.total_price || 0),
@@ -107,7 +108,7 @@ export default async function EarningsPage({
             <tbody className="divide-y divide-line">
               {delivered.map((order) => {
                 const food = Number(order.total_price || 0);
-                const cut = Math.round(food * COMMISSION_RATE);
+                const cut = commissionOn(food);
                 return (
                   <tr key={order.id} className="type-body-s text-fg">
                     <th scope="row" className="px-4 py-3 md:px-5">
@@ -127,13 +128,63 @@ export default async function EarningsPage({
         )}
       </Card>
 
+      <Card className="flex flex-col gap-3 md:p-5">
+        <div className="flex flex-col gap-1">
+          <h2 className="type-heading-s text-fg">Payouts to your bank</h2>
+          <p className="type-body-s text-fg-secondary">
+            All time. Bufer Feast sends your share by bank transfer and records
+            each one here.
+          </p>
+        </div>
+        {payoutsAvailable ? (
+          <>
+            <dl className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-0.5 rounded-control bg-quiet p-3">
+                <dt className="type-body-s text-fg-secondary">Paid to you</dt>
+                <dd className="type-heading-m text-fg">{naira.format(paidAllTime)}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5 rounded-control bg-quiet p-3">
+                <dt className="type-body-s text-fg-secondary">Still to be paid</dt>
+                <dd className="type-heading-m text-fg">{naira.format(toBePaid)}</dd>
+              </div>
+            </dl>
+            {payouts.length === 0 ? (
+              <p className="type-body-m text-fg-secondary">No payouts yet.</p>
+            ) : (
+              <ul className="flex flex-col">
+                {payouts.map((payout) => (
+                  <li
+                    key={payout.id}
+                    className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-line border-t py-3 first:border-t-0"
+                  >
+                    <span className="flex min-w-0 flex-col">
+                      <span className="type-body-m-strong text-fg">{refundDay(payout.paid_on)}</span>
+                      <span className="type-caption text-fg-secondary">
+                        Reference {payout.bank_reference ?? "not given"}
+                      </span>
+                      {payout.note && <span className="type-body-s text-fg-secondary">{payout.note}</span>}
+                    </span>
+                    <span className="type-body-m-strong text-fg">{naira.format(payout.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="type-body-m text-fg-secondary">
+            Payouts aren't shown in Bufer Feast yet, so this page can't show
+            what has already reached your bank.
+          </p>
+        )}
+      </Card>
+
       <Card className="flex flex-col gap-1 md:p-5">
-        <h2 className="type-heading-s text-fg">About payouts</h2>
+        <h2 className="type-heading-s text-fg">About these figures</h2>
         <p className="type-body-m text-fg-secondary">
-          These figures are worked out from your delivered orders. Payout
-          dates and refunds aren't recorded in Bufer Feast yet, so this page
-          can't show what has already reached your bank. Delivery fees aren't
-          part of your share. For payout questions,{" "}
+          Your share is worked out from delivered orders: the food total less
+          the 10% commission. Delivery fees aren't part of it. If a customer
+          was refunded on one of your orders, Bufer Feast will agree with you
+          how it affects your payout. For payout questions,{" "}
           <a
             href={whatsappLink("Hello Bufer Feast, I have a question about my vendor payouts.")}
             target="_blank"

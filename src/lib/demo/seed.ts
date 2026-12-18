@@ -274,12 +274,21 @@ export function demoSeed(): Record<string, Row[]> {
     order_problems: [
       { id: UUID("d8000000", 1), order_id: orders[4].id, customer_id: customer, kind: "missing_items", affected_dishes: ["Party jollof rice and chicken"], details: "We ordered 15 packs of jollof and chicken but only 12 arrived. The driver said that was all he was given.", status: "open", outcome: null, resolution_note: null, resolved_by: null, resolved_at: null, created_at: at(-3, "19:40") },
     ],
+    // Mama Tolu was paid for the small chops order (order 6). Orders 5 and 11
+    // are still owed; Bukka Republic hasn't been paid yet (see /admin/payouts).
+    kitchen_payouts: [
+      { id: UUID("d9000000", 1), vendor_id: vendor, amount: Number(orders[5].total_price) - Math.round(Number(orders[5].total_price) * 0.1), paid_on: at(-10).slice(0, 10), bank_reference: "DEMO-TRF-0001", note: "Small chops for 100 guests.", recorded_by: admin, created_at: at(-10, "14:20") },
+    ],
     support_requests: [
       { id: UUID("d6000000", 1), email: "kemi@example.com", subject: "Changing the delivery address", message: "Can my next order go to our Lekki office instead of Yaba?", status: "open", created_at: at(-1, "16:05") },
       { id: UUID("d6000000", 2), email: "chidi@example.com", subject: "Receipt for my order", message: "Please send a receipt with our company name on it.", status: "closed", created_at: at(-8, "09:30") },
+      { id: UUID("d6000000", 3), email: "tolu@example.com", subject: "Business Name Change", message: "We are changing our name to Mama Tolu's Kitchen & Grill from next month. How do we update it on Bufer Feast?", status: "open", created_at: at(-2, "11:15") },
+      { id: UUID("d6000000", 4), email: "events@example.com", subject: "Other", message: "Do you cater weddings of 300 guests in Ikeja? We have not signed up yet.", status: "open", created_at: at(0, "08:50") },
     ],
     admin_audit_logs: [
       ...[vendor, vendor2, vendor3].map((id, n) => ({ id: UUID("d7000000", n + 1), admin_user_id: admin, action: "vendor_approved", target_user_id: id, target_application_user_id: id, notes: "Vendor application approved.", metadata: {}, created_at: at(-60, "11:00") })),
+      { id: UUID("d7000000", 6), admin_user_id: admin, action: "payout_recorded", target_user_id: vendor, target_application_user_id: null, notes: "Small chops for 100 guests.", metadata: { amount: Number(orders[5].total_price) - Math.round(Number(orders[5].total_price) * 0.1), paid_on: at(-10).slice(0, 10), bank_reference: "DEMO-TRF-0001" }, created_at: at(-10, "14:20") },
+      { id: UUID("d7000000", 5), admin_user_id: admin, action: "support_ticket_updated", target_user_id: customer2, target_application_user_id: null, notes: "Emailed a receipt made out to Okafor & Co.", metadata: { support_request_id: UUID("d6000000", 2), change: "closed" }, created_at: at(-7, "10:05") },
       { id: UUID("d7000000", 4), admin_user_id: admin, action: "vendor_changes_requested", target_user_id: applicant2, target_application_user_id: applicant2, notes: "The ID photo is blurred. Please upload a clearer photo of the front of your ID.", metadata: { items: ["id_document"] }, created_at: at(-1, "10:20") },
     ],
   };

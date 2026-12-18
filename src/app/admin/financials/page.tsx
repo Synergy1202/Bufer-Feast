@@ -112,7 +112,7 @@ export default async function AdminFinancialsPage({
           note={`${paid.length} successful ${paid.length === 1 ? "payment" : "payments"}${totals.refunded > 0 ? ` · ${money(totals.refunded)} refunded` : ""}`}
         />
         <StatCard label="Commission" value={money(totals.commission)} note="At the provisional 10% of food" />
-        <StatCard label="Kitchens' share" value={money(totals.kitchens)} note="Food less commission" />
+        <StatCard label="Kitchens' share" value={money(totals.kitchens)} note="Food less commission. Payouts are on the Payouts page" />
         <StatCard label="Delivery fees" value={money(totals.delivery)} note="Collected with each order" />
       </div>
 
@@ -245,7 +245,15 @@ export default async function AdminFinancialsPage({
         <h2 className="type-heading-s">About these figures</h2>
         <ul className="type-body-s flex list-disc flex-col gap-1 pl-5 text-fg-secondary">
           <li>Paystack pays each order in full into Bufer Feast's account.</li>
-          <li>Payouts to kitchens aren't recorded in the app yet, so "Kitchens' share" is what they're owed, not what has been paid.</li>
+          <li>
+            "Kitchens' share" covers every paid order in the period. Kitchens
+            earn it once an order is delivered; what has been paid and is still
+            owed is on the{" "}
+            <Link href="/admin/payouts" className="focus-ring rounded-control font-semibold text-fg-action underline">
+              Payouts
+            </Link>{" "}
+            page.
+          </li>
           <li>The 10% commission rate is provisional. Paystack's fees aren't taken off yet.</li>
           <li>
             Refunds are sent in Paystack and recorded here by hand. They count
