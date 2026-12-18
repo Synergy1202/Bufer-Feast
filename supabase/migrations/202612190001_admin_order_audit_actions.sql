@@ -1,7 +1,9 @@
--- Two new admin audit log actions:
+-- New admin audit log actions:
 --   'order_status_corrected': an admin changed an order's status by hand,
 --     with a reason (admin order page, /admin/orders/[id]).
 --   'report_exported': an admin downloaded a CSV from Financials or Reports.
+--   'dish_hidden' and 'dish_restored': an admin hid a dish from customers,
+--     or published it again (admin catalogue, /admin/catalogue).
 --
 -- If admin_audit_logs.action has a CHECK constraint listing the allowed
 -- actions, it is replaced with one that also allows the new actions. If there
@@ -10,8 +12,8 @@
 -- continuing.
 --
 -- Run in the Supabase SQL Editor after 202612140001_vendor_change_requests.sql.
--- Until it runs, correcting a status or exporting a CSV fails with
--- "the audit log could not be saved" (the status change itself is saved).
+-- Until it runs, correcting a status, exporting a CSV or hiding a dish fails with
+-- "the audit log could not be saved" (the change itself is saved).
 -- Safe to run more than once.
 
 DO $$
@@ -41,6 +43,8 @@ BEGIN
         'order_reviewed',
         'order_status_corrected',
         'report_exported',
+        'dish_hidden',
+        'dish_restored',
         'support_ticket_updated'
       ));
   END IF;
@@ -49,5 +53,5 @@ END $$;
 -- Check afterwards:
 --   select pg_get_constraintdef(oid) from pg_constraint
 --   where conrelid = 'public.admin_audit_logs'::regclass and contype = 'c';
---   -- lists order_status_corrected and report_exported (or returns no rows,
+--   -- lists order_status_corrected, report_exported and the dish actions (or returns no rows,
 --   -- if the table never had a constraint)

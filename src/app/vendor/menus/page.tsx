@@ -7,6 +7,7 @@ import { chipClasses } from "@/components/ds/chip";
 import { StatusBadge } from "@/components/ds/status-badge";
 import { cutoffTime, naira, servingsLabel } from "@/lib/menu-rules";
 import { authClient, requireVendor } from "@/lib/server/auth";
+import { loadHiddenDishes } from "@/lib/server/dish-moderation";
 import { VendorPage } from "../vendor-page";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,12 @@ export default async function VendorMenusPage({
   ]);
   if (error) throw new Error(`Could not load your dishes: ${error.message}`);
   const menus = (data ?? []) as MenuRow[];
+  // Dishes an admin hid; they are drafts again until the vendor publishes them.
+  const hiddenInfo = await loadHiddenDishes(
+    client,
+    menus.filter((menu) => menu.status !== "published").map((menu) => menu.id),
+  );
+  const hiddenMenus = menus.filter((menu) => hiddenInfo.has(menu.id));
 
   const categories = [
     ...new Set(menus.map((menu) => menu.category).filter(Boolean)),
@@ -108,6 +115,33 @@ export default async function VendorMenusPage({
             </nav>
           )}
 
+          {hiddenMenus.length > 0 && (
+            <div role="alert" className="type-body-s flex items-start gap-2 rounded-card bg-danger-subtle p-3.5 text-fg">
+              <TriangleAlert size={18} strokeWidth={2} absoluteStrokeWidth aria-hidden className="mt-px shrink-0 text-danger" />
+              <div className="flex flex-col gap-1.5">
+                <span className="type-body-s-strong">
+                  {hiddenMenus.length === 1
+                    ? "Bufer Feast hid 1 dish from customers"
+                    : `Bufer Feast hid ${hiddenMenus.length} dishes from customers`}
+                </span>
+                <ul className="flex flex-col gap-1">
+                  {hiddenMenus.map((menu) => (
+                    <li key={menu.id}>
+                      <Link
+                        href={`/vendor/menus/${menu.id}/edit`}
+                        className="focus-ring type-body-s-strong rounded-sm text-fg-action hover:underline"
+                      >
+                        {menu.title}
+                      </Link>
+                      {hiddenInfo.get(menu.id)?.reason ? `: ${hiddenInfo.get(menu.id)?.reason}` : ""}
+                    </li>
+                  ))}
+                </ul>
+                <span>Fix what we asked for, then publish the dish again.</span>
+              </div>
+            </div>
+          )}
+
           {missingAllergens > 0 && (
             <div className="type-body-s flex items-start gap-2 rounded-card bg-warning-subtle p-3.5 text-fg">
               <TriangleAlert size={18} strokeWidth={2} absoluteStrokeWidth aria-hidden className="mt-px shrink-0 text-warning" />
@@ -155,7 +189,11 @@ export default async function VendorMenusPage({
                       </td>
                       <td className="px-4 py-3">{cutoffTime(menu) ?? "None"}</td>
                       <td className="px-4 py-3">
-                        <StatusBadge status={published ? "Published" : "Draft"} />
+                        {hiddenInfo.has(menu.id) ? (
+                          <StatusBadge status="Suspended" label="Hidden by Bufer Feast" />
+                        ) : (
+                          <StatusBadge status={published ? "Published" : "Draft"} />
+                        )}
                       </td>
                     </tr>
                   );

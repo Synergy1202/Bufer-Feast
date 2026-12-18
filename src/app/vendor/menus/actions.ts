@@ -195,6 +195,18 @@ export async function saveMenu(
     return { error: "We couldn't save this dish. Please try again." };
   }
 
+  // Publishing again ends an admin's hide (see /admin/catalogue). Done on its
+  // own so saving still works where 202612190002_dish_moderation.sql hasn't
+  // been run and these columns don't exist yet.
+  if (publish && existing) {
+    const { error: clearError } = await admin
+      .from("menus")
+      .update({ hidden_at: null, hidden_by: null, hidden_reason: null })
+      .eq("id", existing.id)
+      .eq("vendor_id", vendor.id);
+    if (clearError) console.warn("Hidden flag not cleared:", clearError.message);
+  }
+
   if (hasImage && existing?.image_url && existing.image_url !== imageUrl) {
     const oldPath = storagePath(existing.image_url);
     if (oldPath) await admin.storage.from(MENU_BUCKET).remove([oldPath]);

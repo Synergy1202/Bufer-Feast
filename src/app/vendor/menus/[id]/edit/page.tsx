@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Alert } from "@/components/ds/alert";
 import { Card } from "@/components/ds/card";
 import { authClient, requireVendor } from "@/lib/server/auth";
+import { loadHiddenDishes } from "@/lib/server/dish-moderation";
 import { VendorPage } from "../../../vendor-page";
 import { DishForm } from "../../dish-form";
 import { DeleteDish } from "./delete-dish";
@@ -22,8 +24,9 @@ export default async function EditDishPage({
   const vendor = await requireVendor();
   const back = { href: "/vendor/menus", label: "Catalogue" };
 
+  const client = await authClient();
   const { data: menu, error } = UUID.test(id)
-    ? await (await authClient())
+    ? await client
         .from("menus")
         .select(
           "id, title, description, category, price_per_serving, base_servings, min_order_quantity, max_supply_limit, cut_off_time, allergens, image_url, status",
@@ -46,11 +49,25 @@ export default async function EditDishPage({
     );
   }
 
+  const hidden =
+    menu.status === "published"
+      ? undefined
+      : (await loadHiddenDishes(client, [menu.id])).get(menu.id);
+
   const saved =
     query.saved === "published" || query.saved === "draft" ? query.saved : null;
 
   return (
     <VendorPage title="Edit dish" back={back}>
+      {hidden && !saved && (
+        <Alert tone="danger" title="Bufer Feast hid this dish from customers" role="alert">
+          {hidden.reason && <span className="block">{hidden.reason}</span>}
+          <span className="block">
+            Make the change we asked for, then choose Save and publish to
+            show it again.
+          </span>
+        </Alert>
+      )}
       <DishForm
         savedNotice={saved}
         dish={{
