@@ -82,7 +82,7 @@ export default async function AdminPayoutsPage() {
           value={money(totals.owed)}
           note={totals.owedKitchens === 1 ? "To 1 kitchen" : `To ${totals.owedKitchens} kitchens`}
         />
-        <StatCard label="Not yet earned" value={money(totals.inProgress)} note="Accepted orders not delivered yet" />
+        <StatCard label="Not yet earned" value={money(totals.inProgress)} note="Kitchens' share of accepted orders not delivered yet" />
       </div>
 
       {missingBank.length > 0 && (

@@ -42,7 +42,7 @@ export default async function AdminKitchenPayoutsPage({
   if (profileResult.error) throw new Error(profileResult.error.message);
   if (applicationResult.error) throw new Error(applicationResult.error.message);
   const profile = profileResult.data as Record<string, string | null> | null;
-  if (!profile || profile.role !== "vendor") notFound();
+  if (profile?.role !== "vendor") notFound();
   const application = applicationResult.data as Record<string, string | null> | null;
 
   const name = profile.business_name?.trim() || application?.business_name?.trim() || profile.full_name || "Unnamed kitchen";
@@ -88,7 +88,7 @@ export default async function AdminKitchenPayoutsPage({
         <StatCard
           label="Not yet earned"
           value={money(balance?.inProgress ?? 0)}
-          note={`${balance?.inProgressCount ?? 0} accepted, not delivered`}
+          note={`Their share of ${balance?.inProgressCount ?? 0} accepted, not delivered`}
         />
       </div>
 
@@ -100,8 +100,9 @@ export default async function AdminKitchenPayoutsPage({
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5">
-        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+      {/* Wide screens: tables left, paying right. Narrower: paying first. */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-4 lg:gap-5 xl:col-start-1 xl:row-start-1">
           <Table
             label="Payouts"
             head={["Sent on", "Amount", "Bank reference", "Recorded by"]}
@@ -155,7 +156,7 @@ export default async function AdminKitchenPayoutsPage({
           </Table>
         </div>
 
-        <div className="flex flex-col gap-4 lg:gap-5">
+        <div className="order-first grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:gap-5 xl:order-none xl:col-start-2 xl:row-start-1 xl:grid-cols-1">
           <Card className="flex flex-col gap-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="type-heading-s">Pay to</h2>

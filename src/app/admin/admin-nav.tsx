@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Truck,
   User,
+  UserCog,
   Users,
   Wallet,
 } from "lucide-react";
@@ -25,8 +26,8 @@ import type { AdminShellData } from "./admin-shell-data";
 
 const icon = { size: 18, strokeWidth: 2, absoluteStrokeWidth: true } as const;
 
-// Only the sections that work today. Settings and roles join as their
-// backends are built.
+// Only the sections that work today. Settings join once their backend is
+// built.
 const LINKS = [
   { href: "/admin", label: "Overview", Icon: LayoutGrid, exact: true },
   { href: "/admin/vendors", label: "Vendors", Icon: ShieldCheck, badge: "pendingVendors" },
@@ -39,6 +40,7 @@ const LINKS = [
   { href: "/admin/financials", label: "Financials", Icon: Wallet },
   { href: "/admin/payouts", label: "Payouts", Icon: HandCoins },
   { href: "/admin/reports", label: "Reports", Icon: ChartColumn },
+  { href: "/admin/team", label: "Team", Icon: UserCog },
 ] as const;
 
 function useSignOut() {
