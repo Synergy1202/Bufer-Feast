@@ -2,11 +2,11 @@
 import {
   BarChart3,
   ClipboardCheck,
-  LogOut,
   ShieldCheck,
   ShoppingBag,
   Users,
 } from "lucide-react";
+import { AdminSignOut } from "./admin-sign-out";
 
 export default function AdminLayout({
   children,
@@ -76,13 +76,7 @@ export default function AdminLayout({
             Security
           </Link>
 
-          <Link
-            href="/login"
-            className="flex items-center gap-3 px-4 py-3 rounded-xl text-red-300 hover:bg-red-500/10"
-          >
-            <LogOut size={18} />
-            Sign Out
-          </Link>
+          <AdminSignOut />
         </nav>
       </aside>
 
