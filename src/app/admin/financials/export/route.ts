@@ -1,4 +1,5 @@
 import { orderReference } from "@/lib/order-status";
+import { refundedTotal } from "@/lib/server/refunds";
 import { paymentSplit } from "../../admin-data";
 import { csvDateTime, csvDownload } from "../../csv";
 import { financePeriod, loadPayments, paidAt } from "../data";
@@ -13,9 +14,9 @@ export async function GET(request: Request) {
   return csvDownload(
     `bufer-feast-payments-${period}-${day}.csv`,
     async () => {
-      const { paid, people } = await loadPayments(period);
+      const { paid, people, refunds } = await loadPayments(period);
       return [
-        ["Payment reference", "Order", "Paid at (Lagos)", "Channel", "Kitchen", "Customer", "Customer paid (NGN)", "Food (NGN)", "Delivery (NGN)", "Commission (NGN)", "Kitchen share (NGN)", "Order status"],
+        ["Payment reference", "Order", "Paid at (Lagos)", "Channel", "Kitchen", "Customer", "Customer paid (NGN)", "Refunded (NGN)", "Food (NGN)", "Delivery (NGN)", "Commission (NGN)", "Kitchen share (NGN)", "Order status"],
         ...paid.map((order) => {
           const split = paymentSplit(order);
           return [
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
             people.get(order.vendor_id ?? "")?.name,
             people.get(order.user_id ?? "")?.name,
             split.collected,
+            refundedTotal(refunds.get(order.id)),
             split.items,
             split.delivery,
             split.commission,

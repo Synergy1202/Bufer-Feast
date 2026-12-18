@@ -27,7 +27,7 @@ export function CorrectStatus({
         <h2 className="type-heading-s">Correct the status</h2>
         <p className="type-body-s text-fg-secondary">
           For when the kitchen or delivery partner couldn't update it. Only
-          the status changes: nobody is messaged, nothing is refunded and the
+          the status changes: nobody is messaged, no money is refunded and the
           delivery partner isn't told.
         </p>
       </div>

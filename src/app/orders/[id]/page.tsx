@@ -30,6 +30,7 @@ import {
   stepStates,
   whatsappLink,
 } from "@/lib/order-status";
+import { refundDay, refundedTotal } from "@/lib/server/refunds";
 import { foodTotal, loadCustomerOrder } from "../load-orders";
 import { PaymentWaiting } from "./payment-waiting";
 import { ReviewForm, StarRating } from "./review-form";
@@ -71,7 +72,7 @@ export default async function OrderPage({
     );
   }
 
-  const { order, kitchenName, review } = result;
+  const { order, kitchenName, review, refunds } = result;
   const reference = orderReference(order.id);
   const paid = order.payment_status === "paid";
   const cancelled = isCancelled(order.status);
@@ -82,6 +83,9 @@ export default async function OrderPage({
   const deliveryFee = Number(order.delivery_fee || 0);
   const total = food + deliveryFee;
   const paidAt = dateTime(order.payment_paid_at);
+  const refunded = refundedTotal(refunds);
+  const refundedInFull = refunded > 0 && refunded >= total;
+  const lastRefund = refunds.at(-1);
   const payment = typeof query.payment === "string" ? query.payment : "";
   const retryHref = `/api/payments/initialize?order_id=${encodeURIComponent(order.id)}`;
   const supportHref = whatsappLink(
@@ -91,7 +95,7 @@ export default async function OrderPage({
   let state: ReactNode;
 
   if (cancelled) {
-    // C15: the backend has one "cancelled" status and no refund records.
+    // C15: refunds are sent in Paystack and recorded by an admin.
     const date = deliveryDate(order.scheduled_time);
     const search = new URLSearchParams();
     if (date) search.set("date", date);
@@ -99,9 +103,13 @@ export default async function OrderPage({
     state = (
       <>
         <Alert tone="danger" title="This order was cancelled" role="status">
-          {paid
-            ? "Nothing will be prepared. Refunds aren't automatic yet: contact support with your order reference about getting your money back."
-            : "Nothing will be prepared, and this order wasn't paid."}
+          {!paid
+            ? "Nothing will be prepared, and this order wasn't paid."
+            : refundedInFull && lastRefund
+              ? `Nothing will be prepared. We sent your refund of ${naira.format(refunded)} on ${refundDay(lastRefund.refunded_on)}. It can take a few working days to show in your account.`
+              : refunded > 0
+                ? `Nothing will be prepared. We've refunded ${naira.format(refunded)} of ${naira.format(total)} so far. Contact support about the rest.`
+                : "Nothing will be prepared. Refunds aren't automatic yet: contact support with your order reference about getting your money back."}
         </Alert>
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <Link
@@ -110,7 +118,7 @@ export default async function OrderPage({
           >
             Find another kitchen
           </Link>
-          {paid && (
+          {paid && !refundedInFull && (
             <a
               href={whatsappLink(
                 `Hello Bufer Feast, order ${reference} was cancelled. I'd like a refund.`,
@@ -340,6 +348,14 @@ export default async function OrderPage({
             amount={naira.format(total)}
           />
           {paidAt && <FeeRow type="muted" label="Paid" amount={paidAt} />}
+          {refunds.map((refund) => (
+            <FeeRow
+              key={refund.id}
+              type="muted"
+              label={`Refunded ${refundDay(refund.refunded_on)}`}
+              amount={`−${naira.format(refund.amount)}`}
+            />
+          ))}
         </FeeList>
       </Card>
 

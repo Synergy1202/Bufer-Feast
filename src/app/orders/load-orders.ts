@@ -1,5 +1,7 @@
 import "server-only";
+import { adminClient } from "@/lib/server/admin";
 import { authClient, requireCustomer } from "@/lib/server/auth";
+import { loadRefunds } from "@/lib/server/refunds";
 
 export type OrderItem = {
   id: string;
@@ -97,7 +99,8 @@ export async function loadCustomerOrder(id: string) {
   if (!data) return null;
   const order = data as unknown as CustomerOrder;
 
-  const [names, review] = await Promise.all([
+  // Refunds are server-only; the order was checked to be theirs above.
+  const [names, review, refunds] = await Promise.all([
     kitchenNames(client, [order.vendor_id]),
     client
       .from("vendor_reviews")
@@ -105,12 +108,14 @@ export async function loadCustomerOrder(id: string) {
       .eq("order_id", order.id)
       .eq("customer_id", customer.id)
       .maybeSingle(),
+    loadRefunds(adminClient(), [order.id]),
   ]);
 
   return {
     order,
     kitchenName: names.get(order.vendor_id) ?? "Partner kitchen",
     review: (review.data ?? null) as OrderReview | null,
+    refunds: refunds.get(order.id) ?? [],
   };
 }
 

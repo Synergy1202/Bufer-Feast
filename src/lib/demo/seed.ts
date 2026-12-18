@@ -208,6 +208,9 @@ export function demoSeed(): Record<string, Row[]> {
       payment_paid_at: paid ? at(Math.min(day, 0) - 3, "10:42") : null,
       payment_channel: paid ? "card" : null,
       delivery_provider: "shipbubble",
+      // Paid orders are booked with the courier straight after payment.
+      delivery_status: paid ? "pending" : "rate_selected",
+      shipbubble_order_id: paid ? `demo-ship-${n}` : null,
       shipbubble_courier_name: "Demo courier",
       shipbubble_tracking_url: null,
       created_at: at(Math.min(day, 0) - 3, "10:40"),
@@ -223,13 +226,14 @@ export function demoSeed(): Record<string, Row[]> {
   order(3, { ...kemiOffice, items: [[3, 25]], day: 0, time: "11:00", status: "preparing", delivery_window: "morning", event_type: "home" });
   order(4, { ...kemiOffice, items: [[1, 20]], day: 0, time: "15:00", status: "out_for_delivery", event_type: "home" });
   order(5, { ...kemiOffice, items: [[1, 15]], day: -4, status: "delivered", event_type: "home" });
-  order(6, { ...kemiOffice, items: [[2, 100]], day: -12, status: "delivered" });
+  order(6, { ...kemiOffice, items: [[2, 100]], day: -12, status: "delivered", shipbubble_courier_name: "Demo van courier" });
   order(7, { ...kemiOffice, items: [[3, 30]], day: -6, status: "cancelled" });
   order(8, { ...kemiOffice, items: [[1, 12]], day: 7, status: "pending", payment_status: "unpaid", event_type: "personal" });
-  order(9, { ...chidiHome, items: [[2, 80]], day: 2, status: "pending", delivery_window: "morning" });
+  // Paid, but booking the courier failed (see /admin/logistics).
+  order(9, { ...chidiHome, items: [[2, 80]], day: 2, status: "pending", delivery_window: "morning", delivery_status: "shipment_pending", shipbubble_order_id: null });
   order(10, { ...chidiHome, items: [[3, 20], [2, 50]], day: 1, status: "confirmed" });
   order(11, { ...chidiHome, items: [[1, 25]], day: -2, status: "delivered", event_type: "office" });
-  order(12, { ...kemiOffice, items: [[5, 15], [6, 20]], day: -9, status: "delivered", delivery_distance_km: 12.6 });
+  order(12, { ...kemiOffice, items: [[5, 15], [6, 20]], day: -9, status: "delivered", delivery_distance_km: 12.6, shipbubble_courier_name: "Demo van courier" });
 
   const review = (orderNumber: number, row: Row): Row => {
     const reviewed = orders[orderNumber - 1];

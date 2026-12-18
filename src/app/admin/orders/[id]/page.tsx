@@ -8,15 +8,18 @@ import { money } from "@/lib/format";
 import {
   deliveryWhen,
   isCancelled,
+  isDelivered,
   orderBadge,
   orderReference,
 } from "@/lib/order-status";
 import { adminClient } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
+import { loadRefunds, refundDay, refundedTotal } from "@/lib/server/refunds";
 import { loadPeople, orderTotal } from "../../admin-data";
 import { AdminPage, shortDateTime } from "../../admin-ui";
 import { statusName } from "../statuses";
 import { CorrectStatus } from "./correct-status";
+import { RecordRefund } from "./record-refund";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +43,8 @@ type Order = {
   special_instructions: string | null;
   shipbubble_courier_name: string | null;
   shipbubble_tracking_url: string | null;
+  shipbubble_order_id: string | null;
+  delivery_status: string | null;
   created_at: string;
   order_items:
     | { id: string; dish_name: string | null; headcount: number | null; total_price: number | null }[]
@@ -51,7 +56,7 @@ const COLUMNS = `
   payment_paid_at, payment_channel, total_price, delivery_fee, headcount,
   scheduled_time, delivery_window, delivery_address, event_type, allergies,
   special_instructions, shipbubble_courier_name, shipbubble_tracking_url,
-  created_at, order_items (id, dish_name, headcount, total_price)
+  shipbubble_order_id, delivery_status, created_at, order_items (id, dish_name, headcount, total_price)
 `;
 
 export default async function AdminOrderPage({
@@ -63,13 +68,14 @@ export default async function AdminOrderPage({
   const { id } = await params;
 
   const client = adminClient();
-  const [orderResult, auditResult] = await Promise.all([
+  const [orderResult, auditResult, refundsByOrder] = await Promise.all([
     client.from("orders").select(COLUMNS).eq("id", id).maybeSingle(),
     client
       .from("admin_audit_logs")
       .select("admin_user_id, notes, metadata, created_at")
       .eq("action", "order_status_corrected")
       .order("created_at", { ascending: true }),
+    loadRefunds(client, [id]),
   ]);
   if (orderResult.error) throw new Error(orderResult.error.message);
   if (auditResult.error) throw new Error(auditResult.error.message);
@@ -84,15 +90,23 @@ export default async function AdminOrderPage({
       created_at: string;
     }[]
   ).filter((row) => row.metadata?.order_id === id);
+  const refunds = refundsByOrder.get(id) ?? [];
 
   const people = await loadPeople([
     order.user_id,
     order.vendor_id,
     ...corrections.map((row) => row.admin_user_id),
+    ...refunds.map((refund) => refund.recorded_by),
   ]);
   const customer = people.get(order.user_id ?? "");
   const kitchen = people.get(order.vendor_id ?? "");
   const paid = order.payment_status === "paid";
+  const collected = orderTotal(order);
+  const refunded = refundedTotal(refunds);
+  const left = Math.max(0, Math.round((collected - refunded) * 100) / 100);
+  const cancelled = isCancelled(order.status);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
+  const paidOn = order.payment_paid_at || order.created_at;
 
   const history = [
     { at: order.created_at, text: "Order placed", detail: null as string | null },
@@ -104,6 +118,11 @@ export default async function AdminOrderPage({
       text: `${people.get(row.admin_user_id ?? "")?.name ?? "An admin"} changed the status from ${statusName(row.metadata?.from)} to ${statusName(row.metadata?.to)}`,
       detail: row.notes,
     })),
+    ...refunds.map((refund) => ({
+      at: refund.created_at,
+      text: `${people.get(refund.recorded_by)?.name ?? "An admin"} recorded a refund of ${money(refund.amount)}, sent ${refundDay(refund.refunded_on)}`,
+      detail: [refund.reason, refund.paystack_reference && `Paystack ${refund.paystack_reference}`].filter(Boolean).join(" · "),
+    })),
   ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 
   return (
@@ -114,11 +133,17 @@ export default async function AdminOrderPage({
     >
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5">
         <div className="flex flex-col gap-4 lg:gap-5">
-          {paid && isCancelled(order.status) && (
+          {paid && cancelled && left > 0 && (
             <Alert tone="warning" title="Cancelled after payment">
-              The customer paid {money(orderTotal(order))}. Refunds aren't
-              handled in the app yet, so check the refund in the Paystack
-              dashboard.
+              The customer paid {money(collected)}
+              {refunded > 0 ? ` and ${money(refunded)} has been refunded` : ""}.
+              Send the rest ({money(left)}) from the Paystack dashboard, then
+              record it here.
+            </Alert>
+          )}
+          {paid && cancelled && left === 0 && (
+            <Alert tone="success" title="Refunded in full">
+              {money(refunded)} was sent back to the customer.
             </Alert>
           )}
 
@@ -174,6 +199,13 @@ export default async function AdminOrderPage({
                   ) : (
                     order.shipbubble_courier_name
                   )}
+                  {paid && !cancelled && !isDelivered(order.status) && !order.shipbubble_order_id && (
+                    <span className="type-caption block font-normal text-danger">
+                      {order.delivery_status === "shipment_pending"
+                        ? "Booking with the courier failed; book it in Shipbubble"
+                        : "Not booked with the courier"}
+                    </span>
+                  )}
                 </Detail>
               )}
             </dl>
@@ -188,7 +220,7 @@ export default async function AdminOrderPage({
                 </Detail>
               ))}
               <Detail label="Delivery">{money(Number(order.delivery_fee ?? 0))}</Detail>
-              <Detail label="Total">{money(orderTotal(order))}</Detail>
+              <Detail label="Total">{money(collected)}</Detail>
               <Detail label="Payment">
                 {paid ? "Paid" : order.payment_status === "pending" ? "Started, not finished" : "Not paid"}
                 {order.payment_reference && (
@@ -197,11 +229,31 @@ export default async function AdminOrderPage({
                   </span>
                 )}
               </Detail>
+              {refunds.map((refund) => (
+                <Detail key={refund.id} label={`Refund · ${refundDay(refund.refunded_on)}`}>
+                  −{money(refund.amount)}
+                  {refund.paystack_reference && (
+                    <span className="type-caption block font-normal text-fg-secondary">
+                      Paystack {refund.paystack_reference}
+                    </span>
+                  )}
+                </Detail>
+              ))}
+              {refunds.length > 0 && <Detail label="Kept after refunds">{money(left)}</Detail>}
             </dl>
           </Card>
         </div>
 
         <div className="flex flex-col gap-4 lg:gap-5">
+          {paid && left > 0 && (
+            <RecordRefund
+              orderId={order.id}
+              left={left}
+              suggested={cancelled ? left : null}
+              today={today}
+              earliest={paidOn ? new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date(paidOn)) : null}
+            />
+          )}
           {paid ? (
             <CorrectStatus orderId={order.id} current={order.status} />
           ) : (

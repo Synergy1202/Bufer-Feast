@@ -1,4 +1,6 @@
 import "server-only";
+import { adminClient } from "@/lib/server/admin";
+import { loadRefunds } from "@/lib/server/refunds";
 import { type AdminOrder, loadAdminOrders, rangeStart } from "../admin-data";
 
 export const FINANCE_PERIODS = {
@@ -19,7 +21,8 @@ export function paidAt(order: AdminOrder) {
 
 /**
  * Paid orders in the period (by payment time), and checkouts in the period
- * that were started but never paid (by order time).
+ * that were started but never paid (by order time). Refunds are matched to
+ * their order, so they count in the period of the original payment.
  */
 export async function loadPayments(period: FinancePeriod) {
   const { orders, people } = await loadAdminOrders();
@@ -32,5 +35,6 @@ export async function loadPayments(period: FinancePeriod) {
   const unpaid = orders.filter(
     (order) => order.payment_status !== "paid" && within(order.created_at),
   );
-  return { paid, unpaid, people };
+  const refunds = await loadRefunds(adminClient(), paid.map((order) => order.id));
+  return { paid, unpaid, people, refunds };
 }

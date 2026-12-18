@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ds/status-badge";
 import { money } from "@/lib/format";
 import { orderReference } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/server/auth";
+import { refundedTotal } from "@/lib/server/refunds";
 import { paymentSplit } from "../admin-data";
 import {
   AdminPage,
@@ -38,7 +39,7 @@ export default async function AdminFinancialsPage({
   const view = params.view === "unpaid" ? "unpaid" : "paid";
   const query = (params.q ?? "").trim().toLowerCase().replace(/^#/, "");
 
-  const { paid, unpaid, people } = await loadPayments(period);
+  const { paid, unpaid, people, refunds } = await loadPayments(period);
 
   const totals = paid.reduce(
     (sum, order) => {
@@ -47,13 +48,16 @@ export default async function AdminFinancialsPage({
       sum.delivery += split.delivery;
       sum.commission += split.commission;
       sum.kitchens += split.kitchenShare;
-      if (split.cancelled) {
-        sum.cancelledCount += 1;
-        sum.cancelledAmount += split.collected;
+      const refunded = refundedTotal(refunds.get(order.id));
+      sum.refunded += refunded;
+      // Cancelled after payment, with money still to send back.
+      if (split.cancelled && refunded < split.collected) {
+        sum.owedCount += 1;
+        sum.owedAmount += split.collected - refunded;
       }
       return sum;
     },
-    { collected: 0, delivery: 0, commission: 0, kitchens: 0, cancelledCount: 0, cancelledAmount: 0 },
+    { collected: 0, delivery: 0, commission: 0, kitchens: 0, refunded: 0, owedCount: 0, owedAmount: 0 },
   );
 
   const matches = (order: (typeof paid)[number]) =>
@@ -105,17 +109,20 @@ export default async function AdminFinancialsPage({
         <StatCard
           label="Collected"
           value={money(totals.collected)}
-          note={`${paid.length} successful ${paid.length === 1 ? "payment" : "payments"}`}
+          note={`${paid.length} successful ${paid.length === 1 ? "payment" : "payments"}${totals.refunded > 0 ? ` · ${money(totals.refunded)} refunded` : ""}`}
         />
         <StatCard label="Commission" value={money(totals.commission)} note="At the provisional 10% of food" />
         <StatCard label="Kitchens' share" value={money(totals.kitchens)} note="Food less commission" />
         <StatCard label="Delivery fees" value={money(totals.delivery)} note="Collected with each order" />
       </div>
 
-      {totals.cancelledCount > 0 && (
-        <Alert tone="warning" title={`${totals.cancelledCount} paid ${totals.cancelledCount === 1 ? "order was" : "orders were"} cancelled (${money(totals.cancelledAmount)})`}>
-          Refunds aren't handled in the app yet. Check each one in the
-          Paystack dashboard. These orders count in Collected but not in
+      {totals.owedCount > 0 && (
+        <Alert
+          tone="warning"
+          title={`${totals.owedCount} cancelled ${totals.owedCount === 1 ? "order hasn't" : "orders haven't"} been fully refunded (${money(totals.owedAmount)} still to send)`}
+        >
+          Send each refund from the Paystack dashboard, then record it on the
+          order's page. Cancelled orders count in Collected but not in
           commission or kitchens' share.
         </Alert>
       )}
@@ -157,6 +164,7 @@ export default async function AdminFinancialsPage({
         >
           {shown.map((order) => {
             const split = paymentSplit(order);
+            const refunded = refundedTotal(refunds.get(order.id));
             return (
               <tr key={order.id}>
                 <td className="type-body-s whitespace-nowrap">{order.payment_reference ?? "—"}</td>
@@ -174,13 +182,22 @@ export default async function AdminFinancialsPage({
                     <span className="type-caption block text-fg-secondary">{order.payment_channel}</span>
                   )}
                 </td>
-                <td className="type-body-s whitespace-nowrap">{money(split.collected)}</td>
+                <td className="type-body-s whitespace-nowrap">
+                  {money(split.collected)}
+                  {refunded > 0 && (
+                    <span className="type-caption block text-fg-secondary">−{money(refunded)} refunded</span>
+                  )}
+                </td>
                 <td className="type-body-s whitespace-nowrap">{split.cancelled ? "—" : money(split.commission)}</td>
                 <td className="type-body-s whitespace-nowrap">{split.cancelled ? "—" : money(split.kitchenShare)}</td>
                 <td className="type-body-s whitespace-nowrap">{money(split.delivery)}</td>
                 <td>
                   {split.cancelled ? (
-                    <StatusBadge status="Refund pending" label="Cancelled · check refund" />
+                    refunded >= split.collected ? (
+                      <StatusBadge status="Refunded" label="Cancelled · refunded" />
+                    ) : (
+                      <StatusBadge status="Refund pending" label={refunded > 0 ? "Cancelled · partly refunded" : "Cancelled · not refunded"} />
+                    )
                   ) : (
                     <StatusBadge status="Published" label="Paid" />
                   )}
@@ -230,6 +247,12 @@ export default async function AdminFinancialsPage({
           <li>Paystack pays each order in full into Bufer Feast's account.</li>
           <li>Payouts to kitchens aren't recorded in the app yet, so "Kitchens' share" is what they're owed, not what has been paid.</li>
           <li>The 10% commission rate is provisional. Paystack's fees aren't taken off yet.</li>
+          <li>
+            Refunds are sent in Paystack and recorded here by hand. They count
+            in the period of the original payment, and a refund on an order
+            that wasn't cancelled isn't taken off commission or kitchens'
+            share.
+          </li>
         </ul>
       </Card>
     </AdminPage>

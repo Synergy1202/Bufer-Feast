@@ -4,6 +4,8 @@
 --   'report_exported': an admin downloaded a CSV from Financials or Reports.
 --   'dish_hidden' and 'dish_restored': an admin hid a dish from customers,
 --     or published it again (admin catalogue, /admin/catalogue).
+--   'refund_recorded': an admin recorded a refund made in Paystack
+--     (admin order page).
 --
 -- If admin_audit_logs.action has a CHECK constraint listing the allowed
 -- actions, it is replaced with one that also allows the new actions. If there
@@ -12,7 +14,8 @@
 -- continuing.
 --
 -- Run in the Supabase SQL Editor after 202612140001_vendor_change_requests.sql.
--- Until it runs, correcting a status, exporting a CSV or hiding a dish fails with
+-- Until it runs, correcting a status, exporting a CSV, hiding a dish or recording
+-- a refund fails with
 -- "the audit log could not be saved" (the change itself is saved).
 -- Safe to run more than once.
 
@@ -45,6 +48,7 @@ BEGIN
         'report_exported',
         'dish_hidden',
         'dish_restored',
+        'refund_recorded',
         'support_ticket_updated'
       ));
   END IF;
