@@ -16,7 +16,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTransition } from "react";
-import { logoutAction } from "@/app/logout-action";
+import { logoutCustomer } from "@/lib/auth-store";
 import { Wordmark } from "@/components/ds/wordmark";
 import type { VendorShellData } from "./vendor-shell-data";
 
@@ -38,8 +38,13 @@ function useSignOut() {
     pending,
     signOut: () =>
       start(async () => {
-        await logoutAction();
-        window.location.href = "/login";
+        // A route, not a server action: an action that clears cookies makes
+        // Next re-render this page first, which fails once no one is signed in.
+        try {
+          await logoutCustomer();
+        } finally {
+          window.location.href = "/login";
+        }
       }),
   };
 }

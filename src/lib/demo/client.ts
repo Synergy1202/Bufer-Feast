@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
 import { demoDb, type Row } from "./db";
+import { demoFileUrl, removeDemoFiles, saveDemoFile } from "./storage";
 
 // A small stand-in for the Supabase client, covering the query methods this
 // app uses. Data lives in server memory (see ./db.ts). It ignores row-level
@@ -298,11 +299,18 @@ export function demoClient(userId: string | null = null): SupabaseClient {
       };
     },
     storage: {
-      from: () => ({
-        upload: async (path: string) => ({ data: { path }, error: null }),
-        remove: async () => ({ data: [], error: null }),
-        // Uploads aren't kept, so pages show their "no photo" placeholder.
-        getPublicUrl: () => ({ data: { publicUrl: "" } }),
+      from: (bucket: string) => ({
+        // Pictures in public buckets are kept in memory (see ./storage.ts);
+        // private documents are accepted but not kept.
+        upload: async (path: string, body: unknown, options?: { contentType?: string }) => {
+          await saveDemoFile(bucket, path, body, options?.contentType);
+          return { data: { path }, error: null };
+        },
+        remove: async (paths: string[]) => {
+          removeDemoFiles(bucket, paths);
+          return { data: [], error: null };
+        },
+        getPublicUrl: (path: string) => ({ data: { publicUrl: demoFileUrl(bucket, path) } }),
         createSignedUrl: async () => ({ data: { signedUrl: "" }, error: { message: "Documents aren't kept in demo mode" } }),
       }),
     },

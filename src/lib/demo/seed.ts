@@ -80,20 +80,20 @@ export function demoSeed(): Record<string, Row[]> {
     { id: customer2, email: "chidi@example.com", full_name: "Chidi Okafor", phone: "08000000002", role: "customer", status: "active", primary_address: "Admiralty Way, Lekki Phase 1, Lagos", created_at: at(-30) },
     kitchen({
       id: vendor, email: "tolu@example.com", full_name: "Tolu Ogunleye", phone: "08000000011",
-      business_name: "Mama Tolu's Kitchen", vendor_type: "home_food",
+      business_name: "Mama Tolu's Kitchen", logo_url: "/demo/logos/mama-tolu.png", vendor_type: "home_food",
       location: "Onike, Yaba, Lagos", location_latitude: 6.5095, location_longitude: 3.3711,
       opening_hours: "Mon, Tue, Wed, Thu, Fri, Sat · 08:00–18:00",
       bio: "Home-style party food from Yaba: smoky jollof, small chops and more.",
     }),
     kitchen({
       id: vendor2, email: "femi@example.com", full_name: "Femi Bello", phone: "08000000012",
-      business_name: "Bukka Republic", vendor_type: "restaurant",
+      business_name: "Bukka Republic", logo_url: "/demo/logos/bukka-republic.png", vendor_type: "restaurant",
       location: "Admiralty Way, Lekki Phase 1, Lagos", location_latitude: 6.4474, location_longitude: 3.4723,
       delivery_radius_km: 20, opening_hours: "Mon, Tue, Wed, Thu, Fri, Sat, Sun · 10:00–21:00",
     }),
     kitchen({
       id: vendor3, email: "basira@example.com", full_name: "Basira Lawal", phone: "08000000013",
-      business_name: "Iya Basira Local Pot", vendor_type: "local_dish",
+      business_name: "Iya Basira Local Pot", logo_url: "/demo/logos/iya-basira.png", vendor_type: "local_dish",
       location: "Bode Thomas, Surulere, Lagos", location_latitude: 6.4969, location_longitude: 3.3481,
       delivery_radius_km: 10, is_open: false, opening_hours: "Tue, Wed, Thu, Fri, Sat · 09:00–17:00",
     }),
@@ -153,15 +153,15 @@ export function demoSeed(): Record<string, Row[]> {
   });
 
   const menus: Row[] = [
-    dish(1, { vendor_id: vendor, title: "Party jollof rice and chicken", description: "Smoky party jollof with grilled chicken and fried plantain.", category: "Rice Dishes", price_per_serving: 2800, min_order_quantity: 10, max_supply_limit: 200, cut_off_time: "10:00:00", allergens: "Celery" }),
-    dish(2, { vendor_id: vendor, title: "Small chops platter", description: "Puff-puff, spring rolls, samosa and peppered gizzard.", category: "Party Trays & Platters", price_per_serving: 450, min_order_quantity: 50, max_supply_limit: 500, allergens: "Gluten, Egg, Peanut" }),
-    dish(3, { vendor_id: vendor, title: "Fried rice and turkey", description: "Vegetable fried rice with peppered turkey.", category: "Rice Dishes", price_per_serving: 3000, min_order_quantity: 10, max_supply_limit: 150, allergens: "Egg, Soy" }),
-    dish(4, { vendor_id: vendor, title: "Ofada rice and ayamase", category: "Rice Dishes", price_per_serving: 3400, min_order_quantity: 10, max_supply_limit: 80, allergens: null, status: "draft" }),
-    dish(5, { vendor_id: vendor2, title: "Amala, ewedu and gbegiri", description: "With assorted meat.", category: "Swallows & Soups", price_per_serving: 3200, min_order_quantity: 10, max_supply_limit: 120, allergens: "None of the common allergens" }),
-    dish(6, { vendor_id: vendor2, title: "Asun platter", description: "Spicy grilled goat meat.", category: "Sides, Proteins & Extras", price_per_serving: 1800, min_order_quantity: 20, max_supply_limit: 200, allergens: "None of the common allergens" }),
-    dish(7, { vendor_id: vendor2, title: "Seafood okra", category: "Swallows & Soups", price_per_serving: 4500, min_order_quantity: 10, max_supply_limit: 60, allergens: "Fish, Shellfish, Molluscs" }),
-    dish(8, { vendor_id: vendor3, title: "Pounded yam and egusi", category: "Swallows & Soups", price_per_serving: 3500, min_order_quantity: 10, max_supply_limit: 100, allergens: "Fish" }),
-    dish(9, { vendor_id: vendor3, title: "Moi moi", category: "Sides, Proteins & Extras", price_per_serving: 900, min_order_quantity: 20, max_supply_limit: 300, allergens: "Egg, Fish" }),
+    dish(1, { vendor_id: vendor, title: "Party jollof rice and chicken", image_url: "/demo/food/jollof-rice.jpg", description: "Smoky party jollof with grilled chicken and fried plantain.", category: "Rice Dishes", price_per_serving: 2800, min_order_quantity: 10, max_supply_limit: 200, cut_off_time: "10:00:00", allergens: "Celery" }),
+    dish(2, { vendor_id: vendor, title: "Small chops platter", image_url: "/demo/food/small-chops.jpg", description: "Puff-puff, spring rolls, samosa and peppered gizzard.", category: "Party Trays & Platters", price_per_serving: 450, min_order_quantity: 50, max_supply_limit: 500, allergens: "Gluten, Egg, Peanut" }),
+    dish(3, { vendor_id: vendor, title: "Fried rice and turkey", image_url: "/demo/food/fried-rice.jpg", description: "Vegetable fried rice with peppered turkey.", category: "Rice Dishes", price_per_serving: 3000, min_order_quantity: 10, max_supply_limit: 150, allergens: "Egg, Soy" }),
+    dish(4, { vendor_id: vendor, title: "Ofada rice and ayamase", image_url: "/demo/food/ofada-rice.jpg", category: "Rice Dishes", price_per_serving: 3400, min_order_quantity: 10, max_supply_limit: 80, allergens: null, status: "draft" }),
+    dish(5, { vendor_id: vendor2, title: "Amala, ewedu and gbegiri", image_url: "/demo/food/amala-ewedu.jpg", description: "With assorted meat.", category: "Swallows & Soups", price_per_serving: 3200, min_order_quantity: 10, max_supply_limit: 120, allergens: "None of the common allergens" }),
+    dish(6, { vendor_id: vendor2, title: "Asun platter", image_url: "/demo/food/asun.jpg", description: "Spicy grilled goat meat.", category: "Sides, Proteins & Extras", price_per_serving: 1800, min_order_quantity: 20, max_supply_limit: 200, allergens: "None of the common allergens" }),
+    dish(7, { vendor_id: vendor2, title: "Seafood okra", image_url: "/demo/food/okra-soup.jpg", category: "Swallows & Soups", price_per_serving: 4500, min_order_quantity: 10, max_supply_limit: 60, allergens: "Fish, Shellfish, Molluscs" }),
+    dish(8, { vendor_id: vendor3, title: "Pounded yam and egusi", image_url: "/demo/food/pounded-yam-egusi.jpg", category: "Swallows & Soups", price_per_serving: 3500, min_order_quantity: 10, max_supply_limit: 100, allergens: "Fish" }),
+    dish(9, { vendor_id: vendor3, title: "Moi moi", image_url: "/demo/food/moi-moi.jpg", category: "Sides, Proteins & Extras", price_per_serving: 900, min_order_quantity: 20, max_supply_limit: 300, allergens: "Egg, Fish" }),
   ];
   const menu = (n: number) => menus[n - 1];
 

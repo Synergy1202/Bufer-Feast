@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { logoutAction } from "@/app/logout-action";
+import { logoutCustomer } from "@/lib/auth-store";
 import { buttonClasses } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 
@@ -11,8 +11,11 @@ export function SignedInNotice({ email }: { email: string }) {
   const [pending, start] = useTransition();
   const signOut = () =>
     start(async () => {
-      await logoutAction();
-      window.location.href = "/signup";
+      try {
+        await logoutCustomer();
+      } finally {
+        window.location.href = "/signup";
+      }
     });
 
   return (

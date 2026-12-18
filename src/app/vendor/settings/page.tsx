@@ -2,6 +2,7 @@ import { requireVendor, authClient } from "@/lib/server/auth";
 import Link from "next/link";
 import { updateVendorSettings } from "./actions";
 import { KitchenLocationForm } from "./KitchenLocationForm";
+import { KitchenLogoForm } from "./KitchenLogoForm";
 import { 
   Settings, Lock, MessageCircle, Phone, Bell, Shield, 
   CheckCircle, FileText, Clock 
@@ -38,6 +39,11 @@ export default async function VendorSettingsPage({ searchParams }: { searchParam
         </h1>
         <p className="text-gray-500 mt-1 ml-11">Manage your vendor profile, preferences, and verification.</p>
       </div>
+
+      <KitchenLogoForm
+        logoUrl={(profile?.logo_url as string | null) ?? null}
+        kitchenName={profile?.business_name || "Your kitchen"}
+      />
 
       <KitchenLocationForm
         location={

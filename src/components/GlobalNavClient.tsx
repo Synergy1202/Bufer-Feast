@@ -16,7 +16,7 @@ import {
   Store,
   UtensilsCrossed,
 } from "lucide-react";
-import { logoutAction } from "@/app/logout-action";
+import { logoutCustomer } from "@/lib/auth-store";
 
 interface GlobalNavClientProps {
   isLoggedIn: boolean;
@@ -34,8 +34,11 @@ export default function GlobalNavClient({
 
   function handleLogout() {
     startTransition(async () => {
-      await logoutAction();
-      window.location.href = "/login";
+      try {
+        await logoutCustomer();
+      } finally {
+        window.location.href = "/login";
+      }
     });
   }
 

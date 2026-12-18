@@ -18,6 +18,8 @@ import { Alert } from "@/components/ds/alert";
 import { buttonClasses } from "@/components/ds/button";
 import { FeeList, FeeRow } from "@/components/ds/fee-row";
 import { MediaPlaceholder } from "@/components/ds/media-placeholder";
+import { KitchenCover } from "@/components/kitchen-cover";
+import type { KitchenCoverImage } from "@/lib/kitchen-covers";
 import { QuantityStepper } from "@/components/ds/quantity-stepper";
 import { type CartItem, useCart } from "@/context/cart-context";
 import { readDeliveryLocation } from "@/lib/delivery-location";
@@ -47,6 +49,8 @@ export type StorefrontVendor = {
   location: string | null;
   is_open: boolean | null;
   opening_hours: string | null;
+  /** Logo, or else first published dish photo. */
+  cover?: KitchenCoverImage | null;
 };
 
 export type StorefrontMenu = {
@@ -210,7 +214,8 @@ export function Storefront({
           <BackLink href={backHref} />
         </div>
 
-        <MediaPlaceholder
+        <KitchenCover
+          cover={vendor.cover}
           label={name}
           className="h-[180px] rounded-none md:h-[240px] md:rounded-card"
         />

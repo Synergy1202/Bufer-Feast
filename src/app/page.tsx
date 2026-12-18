@@ -2,7 +2,8 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { chipClasses } from "@/components/ds/chip";
-import { MediaPlaceholder } from "@/components/ds/media-placeholder";
+import { KitchenCover } from "@/components/kitchen-cover";
+import { type KitchenCoverImage, loadKitchenCovers } from "@/lib/kitchen-covers";
 import { HomeDeliveryForm } from "./home-delivery-form";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ type Kitchen = {
   display_name: string | null;
   vendor_type: string | null;
   location: string | null;
+  /** Logo, or else first published dish photo. */
+  cover?: KitchenCoverImage | null;
 };
 
 function vendorTypeLabel(value: string | null) {
@@ -31,7 +34,8 @@ function vendorTypeLabel(value: string | null) {
 async function loadKitchens(): Promise<Kitchen[]> {
   const { url, key } = publicSupabaseEnv();
   if (!url || !key) return [];
-  const { data, error } = await createClient(url, key)
+  const supabase = createClient(url, key);
+  const { data, error } = await supabase
     .from("public_vendor_profiles")
     .select("id, display_name, vendor_type, location")
     .order("display_name", { ascending: true })
@@ -40,7 +44,14 @@ async function loadKitchens(): Promise<Kitchen[]> {
     console.error("Error fetching kitchens:", error.message);
     return [];
   }
-  return data ?? [];
+  const kitchens: Kitchen[] = data ?? [];
+  if (kitchens.length === 0) return kitchens;
+
+  const covers = await loadKitchenCovers(
+    supabase,
+    kitchens.map((kitchen) => kitchen.id),
+  );
+  return kitchens.map((kitchen) => ({ ...kitchen, cover: covers.get(kitchen.id) ?? null }));
 }
 
 export default async function HomePage() {
@@ -120,7 +131,8 @@ export default async function HomePage() {
                     href={`/kitchens/${kitchen.id}`}
                     className="focus-ring flex h-full flex-col overflow-hidden rounded-panel border border-line bg-surface transition-shadow hover:shadow-overlay"
                   >
-                    <MediaPlaceholder
+                    <KitchenCover
+                      cover={kitchen.cover}
                       label={name}
                       className="h-[170px] rounded-none"
                     />

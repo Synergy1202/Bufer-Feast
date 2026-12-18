@@ -7,6 +7,7 @@ import { isApprovedVendorStatus } from "@/lib/vendor-status";
 import { demoDb } from "./db";
 import { isDemoMode } from "./mode";
 import { setDemoUser } from "./session";
+import { clearDemoFiles } from "./storage";
 
 function homeFor(id: string) {
   const profile = demoDb()
@@ -43,6 +44,7 @@ export async function signOutDemo() {
 export async function resetDemo() {
   if (!isDemoMode()) throw new Error("Demo mode is off.");
   demoDb().reset();
+  clearDemoFiles();
   await setDemoUser(null);
   revalidatePath("/", "layout");
   redirect("/login?demo=reset");

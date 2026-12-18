@@ -1,4 +1,5 @@
 import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
+import { loadKitchenCovers } from "@/lib/kitchen-covers";
 import type { StorefrontMenu, StorefrontVendor } from "./storefront";
 
 type MenuRow = Omit<StorefrontMenu, "price_per_serving"> & {
@@ -17,7 +18,7 @@ export async function loadStorefront(id: string) {
   });
 
   try {
-    const [vendor, menus] = await Promise.all([
+    const [vendor, menus, covers] = await Promise.all([
       supabase
         .from("public_vendor_profiles")
         .select(
@@ -33,6 +34,7 @@ export async function loadStorefront(id: string) {
         .eq("vendor_id", id)
         .eq("status", "published")
         .order("created_at", { ascending: false }),
+      loadKitchenCovers(supabase, [id]),
     ]);
 
     if (vendor.error) {
@@ -46,7 +48,7 @@ export async function loadStorefront(id: string) {
 
     return {
       status: "ok" as const,
-      vendor: vendor.data as StorefrontVendor,
+      vendor: { ...(vendor.data as StorefrontVendor), cover: covers.get(id) ?? null },
       menus: ((menus.data ?? []) as MenuRow[])
         .map((menu) => ({
           ...menu,

@@ -24,7 +24,8 @@ import {
 import { Alert } from "@/components/ds/alert";
 import { Button } from "@/components/ds/button";
 import { chipClasses } from "@/components/ds/chip";
-import { MediaPlaceholder } from "@/components/ds/media-placeholder";
+import { KitchenCover } from "@/components/kitchen-cover";
+import type { KitchenCoverImage } from "@/lib/kitchen-covers";
 import type { PickedLocation } from "@/components/google-address-input";
 import {
   type DeliveryLocation,
@@ -57,6 +58,8 @@ export type KitchenSummary = {
   categories: string[];
   /** Lowest published price per serving, in naira. */
   fromPrice: number | null;
+  /** Logo, or else first published dish photo; null for neither. */
+  cover: KitchenCoverImage | null;
 };
 
 type Ranked = KitchenSummary & { distance: KitchenDistance | null };
@@ -470,8 +473,10 @@ function KitchenCard({
       href={`/kitchens/${kitchen.id}?${planQuery}`}
       className="focus-ring flex h-full flex-col overflow-hidden rounded-panel border border-line bg-surface transition-shadow hover:shadow-overlay"
     >
-      <MediaPlaceholder
+      <KitchenCover
+        cover={kitchen.cover}
         label={kitchen.categories[0] ?? kitchen.name}
+        name={kitchen.name}
         className="h-32 rounded-none md:h-[170px]"
       />
       <div className="flex flex-col gap-1.5 p-4">

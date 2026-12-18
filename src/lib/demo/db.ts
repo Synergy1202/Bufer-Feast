@@ -24,6 +24,16 @@ const VIEWS: Record<string, (tables: Tables) => Row[]> = {
         opening_hours: row.opening_hours ?? null,
         status: row.status,
       })),
+  // Mirrors supabase/migrations/202612180001_vendor_logos.sql.
+  public_vendor_logos: (tables) =>
+    (tables.profiles ?? [])
+      .filter(
+        (row) =>
+          row.role === "vendor" &&
+          isApprovedVendorStatus(row.status as string) &&
+          row.logo_url,
+      )
+      .map((row) => ({ id: row.id, logo_url: row.logo_url })),
 };
 
 function tables(): Tables {

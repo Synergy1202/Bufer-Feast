@@ -1,5 +1,6 @@
 import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
 import { readDeliveryPlan } from "@/lib/delivery-plan";
+import { loadKitchenCovers } from "@/lib/kitchen-covers";
 import { KitchenResults, type KitchenSummary } from "./kitchen-results";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,11 @@ async function loadKitchens(): Promise<KitchenSummary[] | null> {
       byVendor.set(menu.vendor_id, entry);
     }
 
+    const covers = await loadKitchenCovers(
+      supabase,
+      (vendors.data ?? []).map((vendor) => vendor.id),
+    );
+
     return (vendors.data ?? []).map((vendor) => {
       const menu = byVendor.get(vendor.id);
       return {
@@ -66,6 +72,7 @@ async function loadKitchens(): Promise<KitchenSummary[] | null> {
         isOpen: vendor.is_open !== false,
         categories: menu ? [...menu.categories].sort() : [],
         fromPrice: menu?.fromPrice ?? null,
+        cover: covers.get(vendor.id) ?? null,
       };
     });
   } catch (error) {
