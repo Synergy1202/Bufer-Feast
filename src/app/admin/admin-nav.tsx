@@ -3,6 +3,7 @@
 import { cn } from "cn";
 import {
   ChartColumn,
+  CookingPot,
   LayoutGrid,
   LogOut,
   ReceiptText,
@@ -20,13 +21,14 @@ import type { AdminShellData } from "./admin-shell-data";
 
 const icon = { size: 18, strokeWidth: 2, absoluteStrokeWidth: true } as const;
 
-// Only the sections that work today. Catalogue moderation, logistics,
-// settings and roles join as their backends are built.
+// Only the sections that work today. Logistics, settings and roles join as
+// their backends are built.
 const LINKS = [
   { href: "/admin", label: "Overview", Icon: LayoutGrid, exact: true },
   { href: "/admin/vendors", label: "Vendors", Icon: ShieldCheck, badge: true },
   { href: "/admin/customers", label: "Customers", Icon: Users },
   { href: "/admin/orders", label: "Orders", Icon: ReceiptText },
+  { href: "/admin/catalogue", label: "Catalogue", Icon: CookingPot },
   { href: "/admin/financials", label: "Financials", Icon: Wallet },
   { href: "/admin/reports", label: "Reports", Icon: ChartColumn },
 ] as const;
