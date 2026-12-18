@@ -78,8 +78,8 @@ export function AdminNav({ shell }: { shell: AdminShellData }) {
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="print:hidden sticky top-0 hidden h-screen w-[256px] shrink-0 flex-col bg-ink text-fg-inverse lg:flex">
-        <div className="flex flex-col gap-1.5 px-4 pt-5 pb-5">
+      <aside className="print:hidden sticky top-0 hidden h-dvh w-[256px] shrink-0 flex-col bg-ink text-fg-inverse lg:flex">
+        <div className="flex shrink-0 flex-col gap-1.5 px-4 pt-5 pb-5">
           <Link
             href="/admin"
             className="focus-ring self-start rounded-control"
@@ -89,13 +89,16 @@ export function AdminNav({ shell }: { shell: AdminShellData }) {
           </Link>
           <span className="type-caption text-white/70">Admin</span>
         </div>
-        <nav aria-label="Admin" className="flex flex-1 flex-col gap-1 px-4">
+        <nav
+          aria-label="Admin"
+          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-4 [scrollbar-color:rgb(255_255_255/0.2)_transparent] [scrollbar-width:thin]"
+        >
           {links.map(({ href, label, Icon, current, count }) => (
             <Link
               key={href}
               href={href}
               aria-current={current ? "page" : undefined}
-              className="focus-ring type-body-m flex h-10 items-center gap-3 rounded-control px-3 text-white/85 hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:font-semibold aria-[current=page]:text-white [&[aria-current=page]_svg]:text-brand-orange"
+              className="focus-ring type-body-m flex h-10 shrink-0 items-center gap-3 rounded-control px-3 text-white/85 hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:font-semibold aria-[current=page]:text-white [&[aria-current=page]_svg]:text-brand-orange"
             >
               <Icon {...icon} aria-hidden />
               <span className="flex-1">{label}</span>
@@ -108,7 +111,7 @@ export function AdminNav({ shell }: { shell: AdminShellData }) {
             </Link>
           ))}
         </nav>
-        <div className="flex flex-col gap-2 p-4">
+        <div className="flex shrink-0 flex-col gap-2 p-4">
           <div className="flex items-center gap-3 rounded-card bg-white/10 p-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/85">
               <User {...icon} aria-hidden />
