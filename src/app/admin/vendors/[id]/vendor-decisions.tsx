@@ -16,6 +16,7 @@ import { Card } from "@/components/ds/card";
 import { Checkbox } from "@/components/ds/checkbox";
 import { chipClasses } from "@/components/ds/chip";
 import { type DecisionState, decideVendor } from "../actions";
+import { keepTyping } from "../../keep-typing";
 
 type Intent = "approve" | "reject" | "changes" | "suspend";
 
@@ -257,7 +258,7 @@ function DecisionDialog({
       className="m-auto w-[min(520px,calc(100vw-32px))] rounded-panel bg-surface p-6 text-fg shadow-overlay backdrop:bg-ink/40"
     >
       {isOpen && (
-        <form action={action} className="flex flex-col gap-4">
+        <form action={action} onSubmit={keepTyping(action)} className="flex flex-col gap-4">
           <input type="hidden" name="intent" value={intent} />
           <input type="hidden" name="userId" value={userId} />
           <h2 id={titleId} className="type-heading-m text-fg">

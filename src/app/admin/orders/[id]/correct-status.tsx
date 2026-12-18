@@ -6,6 +6,7 @@ import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { type CorrectionState, correctOrderStatus } from "../actions";
 import { CORRECTABLE_STATUSES, STATUS_NAMES } from "../statuses";
+import { keepTyping } from "../../keep-typing";
 
 export function CorrectStatus({
   orderId,
@@ -42,6 +43,7 @@ export function CorrectStatus({
 
       <form
         action={action}
+        onSubmit={keepTyping(action)}
         // A new key after each success clears the fields.
         key={state?.ok ? `done-${current}` : "form"}
         className="flex flex-col gap-4"

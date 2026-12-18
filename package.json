@@ -13,6 +13,7 @@
     "format": "biome format --write src scripts next.config.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "playwright test",
+    "test:admin": "playwright test -c playwright.admin.config.ts",
     "test:persistence": "node scripts/persistence-check.cjs",
     "prebuild": "node scripts/check-node.cjs",
     "prestart": "node scripts/check-node.cjs",

@@ -5,6 +5,7 @@ import { Alert } from "@/components/ds/alert";
 import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { type ModerationState, moderateDish } from "../actions";
+import { keepTyping } from "../../keep-typing";
 
 export function ModerateDish({
   menuId,
@@ -28,7 +29,7 @@ export function ModerateDish({
       )}
 
       {stage === "live" && (
-        <form action={action} className="flex flex-col gap-4">
+        <form action={action} onSubmit={keepTyping(action)} className="flex flex-col gap-4">
           <input type="hidden" name="intent" value="hide" />
           <input type="hidden" name="menuId" value={menuId} />
           <p className="type-body-s text-fg-secondary">
@@ -62,7 +63,7 @@ export function ModerateDish({
       )}
 
       {stage === "hidden" && (
-        <form action={action} className="flex flex-col gap-4">
+        <form action={action} onSubmit={keepTyping(action)} className="flex flex-col gap-4">
           <input type="hidden" name="intent" value="restore" />
           <input type="hidden" name="menuId" value={menuId} />
           <div className="type-body-s flex flex-col gap-1 rounded-control bg-quiet p-3 text-fg-secondary">

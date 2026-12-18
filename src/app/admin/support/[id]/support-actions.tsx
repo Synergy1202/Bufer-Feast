@@ -5,6 +5,7 @@ import { Alert } from "@/components/ds/alert";
 import { Button, buttonClasses } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { type SupportState, updateSupportRequest } from "../actions";
+import { keepTyping } from "../../keep-typing";
 
 export function SupportActions({
   requestId,
@@ -46,7 +47,7 @@ export function SupportActions({
         <Alert tone={state.ok ? "success" : "danger"} title={state.message} role={state.ok ? "status" : "alert"} />
       )}
 
-      <form ref={form} action={action} className="flex flex-col gap-3">
+      <form ref={form} action={action} onSubmit={keepTyping(action)} className="flex flex-col gap-3">
         <input type="hidden" name="requestId" value={requestId} />
         <div className="flex flex-col gap-1.5">
           <label htmlFor={noteId} className="type-body-s-strong text-fg">

@@ -5,6 +5,7 @@ import { Alert } from "@/components/ds/alert";
 import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { type PayoutState, recordPayout } from "../actions";
+import { keepTyping } from "../../keep-typing";
 
 const fieldClass =
   "focus-ring type-body-m h-12 w-full rounded-control border border-line-strong bg-surface px-3.5 text-fg placeholder:text-fg-tertiary";
@@ -46,7 +47,7 @@ export function RecordPayout({
           its orders are delivered.
         </p>
       ) : (
-        <form action={action} key={state?.ok ? `done-${owed}` : "form"} className="flex flex-col gap-4">
+        <form action={action} onSubmit={keepTyping(action)} key={state?.ok ? `done-${owed}` : "form"} className="flex flex-col gap-4">
           <input type="hidden" name="vendorId" value={vendorId} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <div className="flex flex-col gap-1.5">

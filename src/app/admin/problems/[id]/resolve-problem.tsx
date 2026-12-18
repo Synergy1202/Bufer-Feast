@@ -5,6 +5,7 @@ import { Alert } from "@/components/ds/alert";
 import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { type ResolveState, resolveProblem } from "../actions";
+import { keepTyping } from "../../keep-typing";
 
 const fieldClass =
   "focus-ring type-body-m h-12 w-full rounded-control border border-line-strong bg-surface px-3.5 text-fg placeholder:text-fg-tertiary";
@@ -52,7 +53,7 @@ export function ResolveProblem({
 
       {state && !state.ok && <Alert tone="danger" title={state.message} role="alert" />}
 
-      <form action={action} className="flex flex-col gap-4">
+      <form action={action} onSubmit={keepTyping(action)} className="flex flex-col gap-4">
         <input type="hidden" name="problemId" value={problemId} />
         <fieldset className="flex flex-col gap-2">
           <legend className="type-body-s-strong mb-1 text-fg">Outcome</legend>
