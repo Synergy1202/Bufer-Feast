@@ -15,6 +15,7 @@ export type AdminAuditAction =
   | "dish_hidden"
   | "dish_restored"
   | "refund_recorded"
+  | "order_problem_resolved"
   | "support_ticket_updated";
 
 export async function recordAdminAudit(input: {

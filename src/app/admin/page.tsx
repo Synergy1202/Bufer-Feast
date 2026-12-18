@@ -6,6 +6,7 @@ import { money, todayLagos } from "@/lib/format";
 import { isCancelled } from "@/lib/order-status";
 import { adminClient } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
+import { countOpenProblems } from "@/lib/server/order-problems";
 import { hasOpenChangeRequest } from "@/lib/vendor-changes";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
 import {
@@ -91,6 +92,7 @@ export default async function AdminOverviewPage({
   const awaitingKitchen = paid.filter(
     (order) => order.status === "pending",
   ).length;
+  const openProblems = await countOpenProblems(client);
 
   const statusRows = [
     { label: "Awaiting vendor", statuses: ["pending"], tone: "warning" },
@@ -214,6 +216,16 @@ export default async function AdminOverviewPage({
               className={buttonClasses({ variant: "secondary", size: "m", className: WRAP })}
             >
               {waitingOnVendor} waiting on the applicant
+            </Link>
+          )}
+          {openProblems > 0 && (
+            <Link
+              href="/admin/problems"
+              className={buttonClasses({ variant: "primary", size: "m", className: WRAP })}
+            >
+              {openProblems === 1
+                ? "Resolve 1 order problem"
+                : `Resolve ${openProblems} order problems`}
             </Link>
           )}
           <Link

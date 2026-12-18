@@ -30,6 +30,7 @@ import {
   stepStates,
   whatsappLink,
 } from "@/lib/order-status";
+import { problemKindName } from "@/lib/server/order-problems";
 import { refundDay, refundedTotal } from "@/lib/server/refunds";
 import { foodTotal, loadCustomerOrder } from "../load-orders";
 import { PaymentWaiting } from "./payment-waiting";
@@ -72,7 +73,8 @@ export default async function OrderPage({
     );
   }
 
-  const { order, kitchenName, review, refunds } = result;
+  const { order, kitchenName, review, refunds, problems } = result;
+  const openProblem = problems.some((problem) => problem.status === "open");
   const reference = orderReference(order.id);
   const paid = order.payment_status === "paid";
   const cancelled = isCancelled(order.status);
@@ -314,6 +316,13 @@ export default async function OrderPage({
         )}
       </Card>
 
+      {query.reported === "true" && (
+        <Alert tone="success" title="Thanks, we've got your report" role="status">
+          The Bufer Feast team will look into it and may contact you. The
+          outcome will show here.
+        </Alert>
+      )}
+
       {state}
 
       <Card className="flex flex-col gap-2">
@@ -359,6 +368,42 @@ export default async function OrderPage({
         </FeeList>
       </Card>
 
+      {problems.length > 0 && (
+        <Card className="flex flex-col gap-3">
+          <h2 className="type-heading-s text-fg">
+            {problems.length === 1 ? "Your report" : "Your reports"}
+          </h2>
+          <ul className="flex flex-col divide-y divide-line">
+            {problems.map((problem) => (
+              <li key={problem.id} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="type-body-s-strong text-fg">
+                    {problemKindName(problem.kind)} · {dateTime(problem.created_at)}
+                  </span>
+                  {problem.status === "open" ? (
+                    <StatusBadge status="Pending review" label="Being looked into" />
+                  ) : problem.outcome === "refunded" ? (
+                    <StatusBadge status="Refunded" label="Resolved · refunded" />
+                  ) : (
+                    <StatusBadge status="Confirmed" label="Resolved" />
+                  )}
+                </div>
+                {problem.affected_dishes?.length ? (
+                  <p className="type-body-s text-fg-secondary">{problem.affected_dishes.join(", ")}</p>
+                ) : null}
+                <p className="type-body-s whitespace-pre-line text-fg-secondary">{problem.details}</p>
+                {problem.status === "resolved" && problem.resolution_note && (
+                  <p className="type-body-s rounded-control bg-quiet p-3 text-fg">
+                    <span className="type-body-s-strong">From Bufer Feast: </span>
+                    {problem.resolution_note}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {(order.allergies || order.special_instructions) && (
         <Card className="flex flex-col gap-1.5">
           <h2 className="type-body-s-strong text-fg">Notes for the kitchen</h2>
@@ -376,7 +421,7 @@ export default async function OrderPage({
       )}
 
       <div className="flex flex-col gap-2.5 sm:flex-row">
-        {paid && !cancelled && (
+        {paid && !cancelled && !openProblem && (
           <Link
             href={`/orders/${order.id}/report`}
             className={buttonClasses({

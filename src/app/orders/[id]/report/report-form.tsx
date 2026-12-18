@@ -1,48 +1,57 @@
 "use client";
 
 import { Mail, MessageCircle } from "lucide-react";
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { Alert } from "@/components/ds/alert";
-import { buttonClasses } from "@/components/ds/button";
+import { Button, buttonClasses } from "@/components/ds/button";
 import { Checkbox } from "@/components/ds/checkbox";
 import { Chip } from "@/components/ds/chip";
 import { emailLink, whatsappLink } from "@/lib/order-status";
+import { type ReportState, reportProblem } from "./actions";
 
+// Keys match order_problems.kind; labels match PROBLEM_KINDS on the server.
 const PROBLEMS = [
-  "Missing items",
-  "Wrong items",
-  "Temperature or quality",
-  "Late",
-  "Other",
+  ["missing_items", "Missing items"],
+  ["wrong_items", "Wrong items"],
+  ["quality", "Temperature or quality"],
+  ["late", "Late"],
+  ["other", "Other"],
 ] as const;
+type Problem = (typeof PROBLEMS)[number][0];
 
 const icon = { size: 18, strokeWidth: 2, absoluteStrokeWidth: true } as const;
 
 /**
- * There is no claims system yet, so the report goes to support as a ready-made
- * WhatsApp message or email that the customer sends themselves.
+ * "save": the report is saved for Bufer Feast's team to resolve, and the
+ * customer sees the outcome on their order. "send": where reports can't be
+ * saved yet (the database update hasn't run), it opens a ready-made WhatsApp
+ * message or email for the customer to send to support.
  */
 export function ReportForm({
+  mode,
+  orderId,
   reference,
   kitchenName,
   dishes,
 }: {
+  mode: "save" | "send";
+  orderId: string;
   reference: string;
   kitchenName: string;
   dishes: { id: string; name: string }[];
 }) {
-  const [problem, setProblem] = useState<(typeof PROBLEMS)[number] | "">("");
+  const [problem, setProblem] = useState<Problem | "">("");
   const [affected, setAffected] = useState<Set<string>>(new Set());
   const [details, setDetails] = useState("");
+  const [state, action, pending] = useActionState<ReportState, FormData>(reportProblem, null);
 
   const ready = Boolean(problem && details.trim());
-  const affectedNames = dishes
-    .filter((dish) => affected.has(dish.id))
-    .map((dish) => dish.name);
+  const affectedNames = dishes.filter((dish) => affected.has(dish.id)).map((dish) => dish.name);
+  const problemLabel = PROBLEMS.find(([key]) => key === problem)?.[1] ?? "";
 
   const message = [
     `Problem report for order ${reference} (${kitchenName})`,
-    `What went wrong: ${problem}`,
+    `What went wrong: ${problemLabel}`,
     affectedNames.length ? `Dishes affected: ${affectedNames.join(", ")}` : "",
     `Details: ${details.trim()}`,
   ]
@@ -59,23 +68,25 @@ export function ReportForm({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="kind" value={problem} />
+      {affectedNames.map((name) => (
+        <input key={name} type="hidden" name="dish" value={name} />
+      ))}
+
       <p className="type-body-s text-fg-secondary">
         Order {reference} · {kitchenName}
       </p>
 
+      {state?.error && <Alert tone="danger" title={state.error} role="alert" />}
+
       <fieldset className="flex flex-col gap-2">
-        <legend className="type-body-s-strong mb-2 text-fg">
-          What went wrong?
-        </legend>
+        <legend className="type-body-s-strong mb-2 text-fg">What went wrong?</legend>
         <div className="flex flex-wrap gap-2">
-          {PROBLEMS.map((option) => (
-            <Chip
-              key={option}
-              selected={problem === option}
-              onClick={() => setProblem(option)}
-            >
-              {option}
+          {PROBLEMS.map(([key, label]) => (
+            <Chip key={key} selected={problem === key} onClick={() => setProblem(key)}>
+              {label}
             </Chip>
           ))}
         </div>
@@ -104,6 +115,7 @@ export function ReportForm({
         </label>
         <textarea
           id="report-details"
+          name="details"
           rows={4}
           maxLength={1000}
           value={details}
@@ -114,13 +126,17 @@ export function ReportForm({
       </div>
 
       <Alert tone="info" title="What happens next">
-        Your report opens in WhatsApp or your email app, ready to send to Bufer
-        Feast support. Add photos there: they help with quality problems.
-        Support replies in the same conversation.
+        {mode === "save"
+          ? "The Bufer Feast team reviews your report and may contact you. You'll see the outcome, including any refund, on your order. Have photos? Send them to support on WhatsApp with your order reference."
+          : "Your report opens in WhatsApp or your email app, ready to send to Bufer Feast support. Add photos there: they help with quality problems. Support replies in the same conversation."}
       </Alert>
 
       <div className="flex flex-col gap-2.5 sm:flex-row">
-        {ready ? (
+        {mode === "save" ? (
+          <Button type="submit" disabled={!ready || pending} className="w-full sm:w-auto">
+            {pending ? "Sending…" : "Send report"}
+          </Button>
+        ) : ready ? (
           <>
             <a
               href={whatsappLink(message)}
@@ -133,21 +149,19 @@ export function ReportForm({
             </a>
             <a
               href={emailLink(`Problem with order ${reference}`, message)}
-              className={buttonClasses({
-                variant: "secondary",
-                className: "w-full sm:w-auto",
-              })}
+              className={buttonClasses({ variant: "secondary", className: "w-full sm:w-auto" })}
             >
               <Mail {...icon} aria-hidden />
               Send by email
             </a>
           </>
-        ) : (
+        ) : null}
+        {!ready && (
           <p className="type-body-s text-fg-secondary" role="status">
             Choose what went wrong and describe it to send your report.
           </p>
         )}
       </div>
-    </div>
+    </form>
   );
 }

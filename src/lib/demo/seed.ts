@@ -270,6 +270,10 @@ export function demoSeed(): Record<string, Row[]> {
     vendor_reviews,
     saved_addresses,
     vendor_location_changes: [],
+    // Kemi reported a short delivery on a delivered order (see /admin/problems).
+    order_problems: [
+      { id: UUID("d8000000", 1), order_id: orders[4].id, customer_id: customer, kind: "missing_items", affected_dishes: ["Party jollof rice and chicken"], details: "We ordered 15 packs of jollof and chicken but only 12 arrived. The driver said that was all he was given.", status: "open", outcome: null, resolution_note: null, resolved_by: null, resolved_at: null, created_at: at(-3, "19:40") },
+    ],
     support_requests: [
       { id: UUID("d6000000", 1), email: "kemi@example.com", subject: "Changing the delivery address", message: "Can my next order go to our Lekki office instead of Yaba?", status: "open", created_at: at(-1, "16:05") },
       { id: UUID("d6000000", 2), email: "chidi@example.com", subject: "Receipt for my order", message: "Please send a receipt with our company name on it.", status: "closed", created_at: at(-8, "09:30") },

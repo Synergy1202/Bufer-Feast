@@ -6,6 +6,8 @@
 --     or published it again (admin catalogue, /admin/catalogue).
 --   'refund_recorded': an admin recorded a refund made in Paystack
 --     (admin order page).
+--   'order_problem_resolved': an admin resolved a problem a customer
+--     reported on an order (/admin/problems).
 --
 -- If admin_audit_logs.action has a CHECK constraint listing the allowed
 -- actions, it is replaced with one that also allows the new actions. If there
@@ -15,7 +17,7 @@
 --
 -- Run in the Supabase SQL Editor after 202612140001_vendor_change_requests.sql.
 -- Until it runs, correcting a status, exporting a CSV, hiding a dish or recording
--- a refund fails with
+-- a refund or resolving an order problem fails with
 -- "the audit log could not be saved" (the change itself is saved).
 -- Safe to run more than once.
 
@@ -49,6 +51,7 @@ BEGIN
         'dish_hidden',
         'dish_restored',
         'refund_recorded',
+        'order_problem_resolved',
         'support_ticket_updated'
       ));
   END IF;

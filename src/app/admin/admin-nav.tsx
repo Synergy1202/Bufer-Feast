@@ -4,6 +4,7 @@ import { cn } from "cn";
 import {
   ChartColumn,
   CookingPot,
+  Flag,
   LayoutGrid,
   LogOut,
   ReceiptText,
@@ -26,9 +27,10 @@ const icon = { size: 18, strokeWidth: 2, absoluteStrokeWidth: true } as const;
 // backends are built.
 const LINKS = [
   { href: "/admin", label: "Overview", Icon: LayoutGrid, exact: true },
-  { href: "/admin/vendors", label: "Vendors", Icon: ShieldCheck, badge: true },
+  { href: "/admin/vendors", label: "Vendors", Icon: ShieldCheck, badge: "pendingVendors" },
   { href: "/admin/customers", label: "Customers", Icon: Users },
   { href: "/admin/orders", label: "Orders", Icon: ReceiptText },
+  { href: "/admin/problems", label: "Problems", Icon: Flag, badge: "openProblems" },
   { href: "/admin/catalogue", label: "Catalogue", Icon: CookingPot },
   { href: "/admin/logistics", label: "Logistics", Icon: Truck },
   { href: "/admin/financials", label: "Financials", Icon: Wallet },
@@ -64,7 +66,7 @@ export function AdminNav({ shell }: { shell: AdminShellData }) {
       "exact" in rest
         ? pathname === href
         : pathname === href || pathname.startsWith(`${href}/`),
-    count: "badge" in rest ? shell.pendingVendors : 0,
+    count: "badge" in rest ? shell[rest.badge] : 0,
   }));
 
   return (

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { buttonClasses } from "@/components/ds/button";
 import { CustomerPage } from "@/components/customer-page";
 import { isCancelled, orderReference } from "@/lib/order-status";
 import { loadCustomerOrder } from "../../load-orders";
@@ -36,10 +38,26 @@ export default async function ReportPage({
     );
   }
 
-  const { order, kitchenName } = result;
+  const { order, kitchenName, problems, problemsAvailable } = result;
+  if (problems.some((problem) => problem.status === "open")) {
+    return (
+      <CustomerPage title="Report a problem" back={back}>
+        <p className="type-body-m text-fg-secondary">
+          You've already reported a problem on this order, and we're looking
+          into it. You'll see the outcome on your order.
+        </p>
+        <Link href={back.href} className={buttonClasses({ variant: "secondary", className: "w-full sm:w-auto sm:self-start" })}>
+          Back to your order
+        </Link>
+      </CustomerPage>
+    );
+  }
+
   return (
     <CustomerPage title="Report a problem" back={back}>
       <ReportForm
+        mode={problemsAvailable ? "save" : "send"}
+        orderId={order.id}
         reference={orderReference(order.id)}
         kitchenName={kitchenName}
         dishes={(order.order_items ?? []).map((item) => ({

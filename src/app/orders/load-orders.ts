@@ -1,6 +1,7 @@
 import "server-only";
 import { adminClient } from "@/lib/server/admin";
 import { authClient, requireCustomer } from "@/lib/server/auth";
+import { loadProblems } from "@/lib/server/order-problems";
 import { loadRefunds } from "@/lib/server/refunds";
 
 export type OrderItem = {
@@ -99,8 +100,9 @@ export async function loadCustomerOrder(id: string) {
   if (!data) return null;
   const order = data as unknown as CustomerOrder;
 
-  // Refunds are server-only; the order was checked to be theirs above.
-  const [names, review, refunds] = await Promise.all([
+  // Refunds and problem reports are server-only; the order was checked to be
+  // theirs above.
+  const [names, review, refunds, problems] = await Promise.all([
     kitchenNames(client, [order.vendor_id]),
     client
       .from("vendor_reviews")
@@ -109,6 +111,7 @@ export async function loadCustomerOrder(id: string) {
       .eq("customer_id", customer.id)
       .maybeSingle(),
     loadRefunds(adminClient(), [order.id]),
+    loadProblems(adminClient(), [order.id]),
   ]);
 
   return {
@@ -116,6 +119,9 @@ export async function loadCustomerOrder(id: string) {
     kitchenName: names.get(order.vendor_id) ?? "Partner kitchen",
     review: (review.data ?? null) as OrderReview | null,
     refunds: refunds.get(order.id) ?? [],
+    problems: problems.problems,
+    /** False until the order problems database update has been run. */
+    problemsAvailable: problems.available,
   };
 }
 

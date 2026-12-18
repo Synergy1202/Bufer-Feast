@@ -14,6 +14,7 @@ import {
 } from "@/lib/order-status";
 import { adminClient } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
+import { loadProblems, problemKindName } from "@/lib/server/order-problems";
 import { loadRefunds, refundDay, refundedTotal } from "@/lib/server/refunds";
 import { loadPeople, orderTotal } from "../../admin-data";
 import { AdminPage, shortDateTime } from "../../admin-ui";
@@ -68,7 +69,7 @@ export default async function AdminOrderPage({
   const { id } = await params;
 
   const client = adminClient();
-  const [orderResult, auditResult, refundsByOrder] = await Promise.all([
+  const [orderResult, auditResult, refundsByOrder, { problems }] = await Promise.all([
     client.from("orders").select(COLUMNS).eq("id", id).maybeSingle(),
     client
       .from("admin_audit_logs")
@@ -76,6 +77,7 @@ export default async function AdminOrderPage({
       .eq("action", "order_status_corrected")
       .order("created_at", { ascending: true }),
     loadRefunds(client, [id]),
+    loadProblems(client, [id]),
   ]);
   if (orderResult.error) throw new Error(orderResult.error.message);
   if (auditResult.error) throw new Error(auditResult.error.message);
@@ -133,6 +135,23 @@ export default async function AdminOrderPage({
     >
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5">
         <div className="flex flex-col gap-4 lg:gap-5">
+          {problems.map((problem) => (
+            <Alert
+              key={problem.id}
+              tone={problem.status === "open" ? "danger" : "info"}
+              title={`${problem.status === "open" ? "Customer reported a problem" : "Problem resolved"}: ${problemKindName(problem.kind)}`}
+              action={
+                <Link
+                  href={`/admin/problems/${problem.id}`}
+                  className="focus-ring type-body-s-strong rounded-control text-fg-action hover:underline"
+                >
+                  {problem.status === "open" ? "Resolve" : "View"}
+                </Link>
+              }
+            >
+              {problem.details}
+            </Alert>
+          ))}
           {paid && cancelled && left > 0 && (
             <Alert tone="warning" title="Cancelled after payment">
               The customer paid {money(collected)}
