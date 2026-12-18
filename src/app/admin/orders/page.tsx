@@ -163,7 +163,12 @@ export default async function AdminOrdersPage({
           return (
             <tr key={order.id}>
               <td className="whitespace-nowrap">
-                <span className="type-body-s-strong text-fg">{orderReference(order.id)}</span>
+                <Link
+                  href={`/admin/orders/${order.id}`}
+                  className="focus-ring type-body-s-strong rounded-control text-fg hover:underline"
+                >
+                  {orderReference(order.id)}
+                </Link>
                 <span className="type-caption block text-fg-secondary">
                   Placed {shortDateTime(order.created_at)}
                 </span>

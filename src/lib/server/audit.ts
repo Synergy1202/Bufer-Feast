@@ -10,6 +10,8 @@ export type AdminAuditAction =
   | "vendor_document_viewed"
   | "customer_account_reviewed"
   | "order_reviewed"
+  | "order_status_corrected"
+  | "report_exported"
   | "support_ticket_updated";
 
 export async function recordAdminAudit(input: {

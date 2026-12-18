@@ -8,7 +8,12 @@ import { adminClient } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
 import { hasOpenChangeRequest } from "@/lib/vendor-changes";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
-import { type AdminOrder, isPaid, loadAdminOrders } from "./admin-data";
+import {
+  type AdminOrder,
+  COMMISSION_RATE,
+  isPaid,
+  loadAdminOrders,
+} from "./admin-data";
 import {
   AdminPage,
   BarList,
@@ -19,9 +24,6 @@ import {
 } from "./admin-ui";
 
 export const dynamic = "force-dynamic";
-
-// The commission vendors agree to when they apply (as on /vendor/settlements).
-const COMMISSION_RATE = 0.1;
 
 // Buttons whose labels may need two lines in a narrow card.
 const WRAP = "h-auto min-h-10 w-full whitespace-normal py-2 text-center";
