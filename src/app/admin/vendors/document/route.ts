@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/server/auth";
 import { adminClient } from "@/lib/server/admin";
 import { isDemoMode } from "@/lib/demo/mode";
+import { recordAdminAudit } from "@/lib/server/audit";
 
 type DocumentType = "identity" | "cac";
 
@@ -39,7 +40,18 @@ export async function GET(request: Request) {
   }
 
   try {
-    await requireAdmin();
+    const adminUser = await requireAdmin();
+
+    // Every document view is logged before the file is served. If the log
+    // can't be saved, the document isn't shown.
+    await recordAdminAudit({
+      adminUserId: adminUser.id,
+      action: "vendor_document_viewed",
+      targetUserId: userId,
+      targetApplicationUserId: userId,
+      notes: documentType === "identity" ? "ID document" : "CAC certificate",
+      metadata: { type: documentType },
+    });
 
     if (isDemoMode()) {
       return new NextResponse(

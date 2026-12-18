@@ -17,8 +17,11 @@ export function HeaderSwitch({
   accountStatus: string | null;
 }) {
   const pathname = usePathname();
-  // The vendor workspace brings its own navigation (src/app/vendor/layout.tsx).
-  if (pathname === "/vendor" || pathname.startsWith("/vendor/")) return null;
+  // The vendor workspace and the admin portal bring their own navigation
+  // (src/app/vendor/layout.tsx, src/app/admin/layout.tsx).
+  for (const portal of ["/vendor", "/admin"]) {
+    if (pathname === portal || pathname.startsWith(`${portal}/`)) return null;
+  }
   if (role === "customer" && isRedesignedRoute(pathname)) {
     return <CustomerHeader isLoggedIn={isLoggedIn} />;
   }

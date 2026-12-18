@@ -11,9 +11,9 @@ import {
   Menu,
   Settings,
   X,
-  ShieldCheck,
   ShoppingBag,
   Store,
+  Users,
   UtensilsCrossed,
 } from "lucide-react";
 import { logoutCustomer } from "@/lib/auth-store";
@@ -54,9 +54,9 @@ export default function GlobalNavClient({
   const mobileLinks = isAdmin
     ? [
         ["Admin Dashboard", "/admin"],
-        ["Vendor Applications", "/admin/vendor-applications"],
+        ["Vendors", "/admin/vendors"],
+        ["Customers", "/admin/customers"],
         ["Orders", "/admin/orders"],
-        ["Security", "/admin/security"],
         ["Marketplace", "/kitchens"],
       ]
     : isApprovedVendor
@@ -110,7 +110,7 @@ export default function GlobalNavClient({
             </Link>
 
             <Link
-              href="/admin/vendor-applications"
+              href="/admin/vendors"
               className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
             >
               <ClipboardCheck size={16} />
@@ -126,11 +126,11 @@ export default function GlobalNavClient({
             </Link>
 
             <Link
-              href="/admin/security"
+              href="/admin/customers"
               className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
             >
-              <ShieldCheck size={16} />
-              Security
+              <Users size={16} />
+              Customers
             </Link>
 
             <Link

@@ -136,7 +136,7 @@ export async function resubmitDocuments(
   }
 
   revalidatePath("/vendor/pending");
-  revalidatePath("/admin/vendor-applications");
+  revalidatePath("/admin/vendors", "layout");
   revalidatePath("/admin");
   return { error: "" };
 }

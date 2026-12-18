@@ -1,340 +1,301 @@
 import Link from "next/link";
-import {
-  BarChart3,
-  CheckSquare,
-  ShieldCheck,
-  ShoppingBag,
-  Store,
-  Users,
-} from "lucide-react";
-import { requireAdmin } from "@/lib/server/auth";
+import { buttonClasses } from "@/components/ds/button";
+import { Card } from "@/components/ds/card";
+import { StatusBadge } from "@/components/ds/status-badge";
+import { money, todayLagos } from "@/lib/format";
+import { isCancelled } from "@/lib/order-status";
 import { adminClient } from "@/lib/server/admin";
+import { requireAdmin } from "@/lib/server/auth";
+import { hasOpenChangeRequest } from "@/lib/vendor-changes";
+import { isApprovedVendorStatus } from "@/lib/vendor-status";
+import { type AdminOrder, isPaid, loadAdminOrders } from "./admin-data";
+import {
+  AdminPage,
+  BarList,
+  EmptyState,
+  StatCard,
+  Table,
+  TabLinks,
+} from "./admin-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminDashboardPage() {
+// The commission vendors agree to when they apply (as on /vendor/settlements).
+const COMMISSION_RATE = 0.1;
+
+// Buttons whose labels may need two lines in a narrow card.
+const WRAP = "h-auto min-h-10 w-full whitespace-normal py-2 text-center";
+
+const PERIODS = {
+  today: "Today",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+} as const;
+type Period = keyof typeof PERIODS;
+
+function periodStart(period: Period) {
+  const midnight = new Date(`${todayLagos()}T00:00:00+01:00`);
+  if (period === "today") return midnight;
+  const days = period === "7d" ? 6 : 29;
+  return new Date(midnight.getTime() - days * 86_400_000);
+}
+
+const placedSince = (orders: AdminOrder[], start: Date) =>
+  orders.filter((order) => new Date(order.created_at) >= start);
+
+export default async function AdminOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   await requireAdmin();
+  const { period: asked } = await searchParams;
+  const period: Period = asked && asked in PERIODS ? (asked as Period) : "7d";
 
-  const admin = adminClient();
-
-  const { count: pendingApplications, error: applicationsError } =
-    await admin
-      .from("fernami_vendor_applications")
-      .select("user_id", {
-        count: "exact",
-        head: true,
-      })
-      .in("status", ["pending_review", "pending"]);
-
-  if (applicationsError) {
-    console.error(
-      "Pending applications count error:",
-      applicationsError.message,
-    );
+  const client = adminClient();
+  const [{ orders, people }, vendors, applications, reviews] =
+    await Promise.all([
+      loadAdminOrders(),
+      client.from("profiles").select("id, status").eq("role", "vendor"),
+      client
+        .from("fernami_vendor_applications")
+        .select("user_id, status, changes_requested_at, changes_requested_items")
+        .in("status", ["pending_review", "pending"]),
+      client
+        .from("vendor_reviews")
+        .select("vendor_id, kitchen_rating")
+        .eq("is_visible", true),
+    ]);
+  for (const result of [vendors, applications, reviews]) {
+    if (result.error) throw new Error(result.error.message);
   }
 
-  const { count: activeVendors, error: vendorsError } =
-    await admin
-      .from("profiles")
-      .select("id", {
-        count: "exact",
-        head: true,
-      })
-      .eq("role", "vendor")
-      .in("status", ["active", "approved"]);
-
-  if (vendorsError) {
-    console.error(
-      "Active vendors count error:",
-      vendorsError.message,
-    );
-  }
-
-  const { count: totalCustomers, error: customersError } =
-    await admin
-      .from("profiles")
-      .select("id", {
-        count: "exact",
-        head: true,
-      })
-      .eq("role", "customer");
-
-  if (customersError) {
-    console.error(
-      "Customer count error:",
-      customersError.message,
-    );
-  }
-
-  const { count: totalOrders, error: ordersError } =
-    await admin
-      .from("orders")
-      .select("id", {
-        count: "exact",
-        head: true,
-      });
-
-  if (ordersError) {
-    console.error(
-      "Order count error:",
-      ordersError.message,
-    );
-  }
-
-  const { data: paidOrders, error: revenueError } = await admin
-    .from("orders")
-    .select("total_price, delivery_fee, payment_status")
-    .eq("payment_status", "paid");
-
-  if (revenueError) {
-    console.error("Paid revenue error:", revenueError.message);
-  }
-
-  const grossReceived = (paidOrders || []).reduce(
-    (sum, order) =>
-      sum + Number(order.total_price || 0) + Number(order.delivery_fee || 0),
+  // Only paid orders count as orders here; unpaid checkouts never reached a kitchen.
+  const paid = orders.filter(isPaid);
+  const inPeriod = placedSince(paid, periodStart(period));
+  const live = inPeriod.filter((order) => !isCancelled(order.status));
+  const itemSales = live.reduce(
+    (sum, order) => sum + Number(order.total_price ?? 0),
     0,
   );
-  const deliveryReceived = (paidOrders || []).reduce(
-    (sum, order) => sum + Number(order.delivery_fee || 0),
-    0,
-  );
-  const commissionReceived = grossReceived * 0.1;
-  const vendorPayouts = grossReceived - commissionReceived;
-  const money = (amount: number) => `₦${amount.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+
+  const activeVendors = (vendors.data ?? []).filter((vendor) =>
+    isApprovedVendorStatus(vendor.status as string),
+  ).length;
+  const pending = applications.data ?? [];
+  const waitingOnVendor = pending.filter(hasOpenChangeRequest).length;
+  const toReview = pending.length - waitingOnVendor;
+
+  const awaitingKitchen = paid.filter(
+    (order) => order.status === "pending",
+  ).length;
+
+  const statusRows = [
+    { label: "Awaiting vendor", statuses: ["pending"], tone: "warning" },
+    { label: "Confirmed / preparing", statuses: ["confirmed", "preparing", "ready"], tone: "info" },
+    { label: "Out for delivery", statuses: ["out_for_delivery"], tone: "info" },
+    { label: "Delivered", statuses: ["delivered", "completed"], tone: "success" },
+    { label: "Cancelled", statuses: ["cancelled", "canceled"], tone: "danger" },
+  ] as const;
+
+  const categories = await categorySales(live);
+
+  const ratings = new Map<string, { total: number; count: number }>();
+  for (const review of reviews.data ?? []) {
+    const rating = Number(review.kitchen_rating);
+    if (!review.vendor_id || !Number.isFinite(rating)) continue;
+    const entry = ratings.get(review.vendor_id as string) ?? { total: 0, count: 0 };
+    entry.total += rating;
+    entry.count += 1;
+    ratings.set(review.vendor_id as string, entry);
+  }
+
+  const byVendor = new Map<string, { orders: number; sales: number }>();
+  for (const order of live) {
+    if (!order.vendor_id) continue;
+    const entry = byVendor.get(order.vendor_id) ?? { orders: 0, sales: 0 };
+    entry.orders += 1;
+    entry.sales += Number(order.total_price ?? 0);
+    byVendor.set(order.vendor_id, entry);
+  }
+  const topVendors = [...byVendor.entries()]
+    .sort(([, a], [, b]) => b.sales - a.sales)
+    .slice(0, 5);
+
+  const label = PERIODS[period].toLowerCase();
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          Admin Dashboard
-        </h1>
-
-        <p className="mt-2 text-gray-500">
-          Manage trust, vendors, and marketplace operations.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
-        <DashboardCard
-          href="/admin/vendor-applications"
-          title="Pending Vendor Applications"
-          value={pendingApplications ?? 0}
-          description="Review applications"
-          icon={<CheckSquare size={28} />}
-          iconClass="bg-green-100 text-green-600"
-          linkClass="text-green-700"
+    <AdminPage
+      title="Overview"
+      meta={
+        <TabLinks
+          label="Period"
+          tabs={Object.entries(PERIODS).map(([value, text]) => ({
+            href: value === "7d" ? "/admin" : `/admin?period=${value}`,
+            label: text,
+            current: value === period,
+          }))}
         />
-
-        <DashboardCard
-          href="/admin/vendor-applications"
-          title="Active Vendors"
-          value={activeVendors ?? 0}
-          description="Manage approved vendors"
-          icon={<Store size={28} />}
-          iconClass="bg-orange-100 text-orange-600"
-          linkClass="text-orange-700"
-        />
-
-        <DashboardCard
-          href="/admin/customers"
-          title="Customers"
-          value={totalCustomers ?? 0}
-          description="View customer accounts"
-          icon={<Users size={28} />}
-          iconClass="bg-purple-100 text-purple-600"
-          linkClass="text-purple-700"
-        />
-
-        <DashboardCard
-          href="/admin/orders"
-          title="Orders"
-          value={totalOrders ?? 0}
-          description="Monitor marketplace orders"
-          icon={<ShoppingBag size={28} />}
-          iconClass="bg-blue-100 text-blue-600"
-          linkClass="text-blue-700"
-        />
-      </div>
-
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <RevenueCard label="Total received" value={money(grossReceived)} tone="green" />
-        <RevenueCard label="Delivery collected" value={money(deliveryReceived)} tone="blue" />
-        <RevenueCard label="Bufer Feast commission" value={money(commissionReceived)} tone="orange" />
-        <RevenueCard label="Vendor payout amount" value={money(vendorPayouts)} tone="purple" />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Link
-          href="/admin/vendor-applications"
-          className="group rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:border-green-300 hover:shadow-md"
-        >
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100 text-green-600">
-              <CheckSquare size={26} />
-            </div>
-
-            <span className="text-sm font-semibold text-green-700 group-hover:underline">
-              Review applications →
-            </span>
-          </div>
-
-          <h2 className="text-xl font-bold text-gray-900">
-            Vendor applications
-          </h2>
-
-          <p className="mt-2 text-sm leading-6 text-gray-500">
-            Review submitted business details, identity documents, CAC
-            certificates, and approval requests.
-          </p>
-        </Link>
-
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
-            <ShieldCheck size={28} />
-          </div>
-
-          <h2 className="text-xl font-bold text-gray-900">
-            Platform Security
-          </h2>
-
-          <p className="mt-2 text-sm leading-6 text-gray-500">
-            Admin access is restricted to active administrator profiles.
-            Vendor authorization is checked against database role and status.
-          </p>
-
-          <div className="mt-5 inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
-            Protected
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-3">
-          <BarChart3 className="text-gray-700" size={24} />
-
-          <h2 className="text-xl font-bold text-gray-900">
-            Quick status
-          </h2>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-4 text-sm md:grid-cols-3">
-          <StatusItem
-            label="Applications awaiting review"
-            value={pendingApplications ?? 0}
-            tone="yellow"
-          />
-
-          <StatusItem
-            label="Active vendors"
-            value={activeVendors ?? 0}
-            tone="green"
-          />
-
-          <StatusItem
-            label="Total orders"
-            value={totalOrders ?? 0}
-            tone="blue"
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function RevenueCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone: "green" | "blue" | "orange" | "purple";
-}) {
-  const tones = {
-    green: "border-green-200 bg-green-50 text-green-800",
-    blue: "border-blue-200 bg-blue-50 text-blue-800",
-    orange: "border-orange-200 bg-orange-50 text-orange-800",
-    purple: "border-purple-200 bg-purple-50 text-purple-800",
-  };
-  return (
-    <div className={`rounded-2xl border p-5 shadow-sm ${tones[tone]}`}>
-      <p className="text-sm font-semibold">{label}</p>
-      <p className="mt-2 text-2xl font-black">{value}</p>
-      <p className="mt-2 text-xs opacity-75">Verified paid orders only</p>
-    </div>
-  );
-}
-
-function DashboardCard({
-  href,
-  title,
-  value,
-  description,
-  icon,
-  iconClass,
-  linkClass,
-}: {
-  href: string;
-  title: string;
-  value: number;
-  description: string;
-  icon: React.ReactNode;
-  iconClass: string;
-  linkClass: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:shadow-md"
+      }
     >
-      <div
-        className={`mb-5 flex h-12 w-12 items-center justify-center rounded-xl ${iconClass}`}
-      >
-        {icon}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Paid orders placed"
+          value={inPeriod.length}
+          note={`${placedSince(paid, periodStart("today")).length} today · ${placedSince(paid, periodStart("30d")).length} in 30 days`}
+        />
+        <StatCard
+          label="Item sales"
+          value={money(itemSales)}
+          note="Food only, before delivery. Cancelled orders left out."
+        />
+        <StatCard
+          label="Commission"
+          value={money(Math.round(itemSales * COMMISSION_RATE))}
+          note="At the provisional 10% rate"
+        />
+        <StatCard
+          label="Vendors"
+          value={`${activeVendors} active`}
+          note={`${pending.length} waiting for verification`}
+        />
       </div>
 
-      <p className="text-sm text-gray-500">
-        {title}
-      </p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="flex flex-col gap-4 p-5">
+          <h2 className="type-heading-s">Orders by status</h2>
+          {inPeriod.length > 0 ? (
+            <BarList
+              rows={statusRows.map((row) => ({
+                label: row.label,
+                tone: row.tone,
+                value: inPeriod.filter((order) =>
+                  (row.statuses as readonly string[]).includes(order.status),
+                ).length,
+              }))}
+            />
+          ) : (
+            <p className="type-body-s text-fg-secondary">
+              No paid orders placed {label === "today" ? "today" : `in the ${label}`}.
+            </p>
+          )}
+        </Card>
 
-      <p className="mt-2 text-4xl font-bold text-gray-900">
-        {value}
-      </p>
+        <Card className="flex flex-col gap-4 p-5">
+          <h2 className="type-heading-s">Item sales by category</h2>
+          {categories.length > 0 ? (
+            <BarList rows={categories} format={money} />
+          ) : (
+            <p className="type-body-s text-fg-secondary">
+              No item sales {label === "today" ? "today" : `in the ${label}`}.
+            </p>
+          )}
+        </Card>
 
-      <p
-        className={`mt-4 text-sm font-semibold group-hover:underline ${linkClass}`}
+        <Card className="flex flex-col gap-3 p-5">
+          <h2 className="type-heading-s">Needs attention</h2>
+          <Link
+            href="/admin/vendors"
+            className={buttonClasses({
+              variant: toReview > 0 ? "primary" : "secondary",
+              size: "m",
+              className: WRAP,
+            })}
+          >
+            {toReview === 1
+              ? "Review 1 vendor application"
+              : `Review ${toReview} vendor applications`}
+          </Link>
+          {waitingOnVendor > 0 && (
+            <Link
+              href="/admin/vendors?tab=changes"
+              className={buttonClasses({ variant: "secondary", size: "m", className: WRAP })}
+            >
+              {waitingOnVendor} waiting on the applicant
+            </Link>
+          )}
+          <Link
+            href="/admin/orders?tab=awaiting"
+            className={buttonClasses({ variant: "secondary", size: "m", className: WRAP })}
+          >
+            {awaitingKitchen === 1
+              ? "1 paid order awaiting its kitchen"
+              : `${awaitingKitchen} paid orders awaiting kitchens`}
+          </Link>
+        </Card>
+      </div>
+
+      <Table
+        label={`Top vendors, ${label}`}
+        head={[`Top vendors · ${label}`, "Orders", "Item sales", "Rating", "Status"]}
+        empty={
+          topVendors.length === 0 ? (
+            <EmptyState title="No vendor sales yet">
+              Kitchens appear here once they have paid orders {label === "today" ? "today" : `in the ${label}`}.
+            </EmptyState>
+          ) : undefined
+        }
       >
-        {description} →
-      </p>
-    </Link>
+        {topVendors.map(([vendorId, totals]) => {
+          const vendor = people.get(vendorId);
+          const rating = ratings.get(vendorId);
+          return (
+            <tr key={vendorId}>
+              <td className="type-body-s-strong">
+                <Link
+                  href={`/admin/vendors/${vendorId}`}
+                  className="focus-ring rounded-control hover:underline"
+                >
+                  {vendor?.name ?? "Unknown kitchen"}
+                </Link>
+              </td>
+              <td className="type-body-s">{totals.orders}</td>
+              <td className="type-body-s">{money(totals.sales)}</td>
+              <td className="type-body-s">
+                {rating
+                  ? `${(rating.total / rating.count).toFixed(1)} (${rating.count} ${rating.count === 1 ? "review" : "reviews"})`
+                  : "No reviews yet"}
+              </td>
+              <td>
+                {vendor?.status === "suspended" ? (
+                  <StatusBadge status="Suspended" />
+                ) : isApprovedVendorStatus(vendor?.status) ? (
+                  <StatusBadge status="Verified" />
+                ) : (
+                  <StatusBadge status="Draft" label={vendor?.status ?? "Unknown"} />
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </Table>
+    </AdminPage>
   );
 }
 
-function StatusItem({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: "yellow" | "green" | "blue";
-}) {
-  const toneClasses = {
-    yellow: "bg-yellow-50 text-yellow-800",
-    green: "bg-green-50 text-green-800",
-    blue: "bg-blue-50 text-blue-800",
-  };
+/** Item sales per menu category, largest first. */
+async function categorySales(orders: AdminOrder[]) {
+  const items = orders.flatMap((order) => order.order_items ?? []);
+  const menuIds = [
+    ...new Set(items.map((item) => item.menu_id).filter(Boolean)),
+  ] as string[];
+  if (menuIds.length === 0) return [];
 
-  return (
-    <div className={`rounded-xl p-4 ${toneClasses[tone]}`}>
-      <p className="text-xs font-bold uppercase tracking-wide">
-        {label}
-      </p>
-
-      <p className="mt-2 text-2xl font-bold">
-        {value}
-      </p>
-    </div>
+  const { data, error } = await adminClient()
+    .from("menus")
+    .select("id, category")
+    .in("id", menuIds);
+  if (error) throw new Error(error.message);
+  const category = new Map(
+    (data ?? []).map((menu) => [menu.id as string, (menu.category as string) || "Other"]),
   );
+
+  const totals = new Map<string, number>();
+  for (const item of items) {
+    const name = (item.menu_id && category.get(item.menu_id)) || "Other";
+    totals.set(name, (totals.get(name) ?? 0) + Number(item.total_price ?? 0));
+  }
+  return [...totals.entries()]
+    .sort(([, a], [, b]) => b - a)
+    .map(([label, value]) => ({ label, value, tone: "ink" as const }));
 }

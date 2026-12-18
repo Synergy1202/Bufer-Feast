@@ -1,423 +1,216 @@
+import Link from "next/link";
+import { buttonClasses } from "@/components/ds/button";
+import { StatusBadge } from "@/components/ds/status-badge";
+import { money, todayLagos } from "@/lib/format";
+import {
+  deliveryDate,
+  deliveryWhen,
+  isCancelled,
+  orderBadge,
+  orderReference,
+} from "@/lib/order-status";
 import { requireAdmin } from "@/lib/server/auth";
-import { adminClient } from "@/lib/server/admin";
+import { isPaid, loadAdminOrders, orderTotal } from "../admin-data";
+import {
+  AdminPage,
+  EmptyState,
+  FilterSelect,
+  SearchField,
+  shortDateTime,
+  Table,
+  TabLinks,
+} from "../admin-ui";
 
 export const dynamic = "force-dynamic";
 
-type GenericRow = Record<string, unknown>;
+const TABS = {
+  all: "All orders",
+  awaiting: "Awaiting vendor",
+  cancelled: "Cancelled",
+} as const;
+type Tab = keyof typeof TABS;
 
-type ProfileRow = {
-  id: string;
-  email: string | null;
-  full_name: string | null;
-  business_name: string | null;
-};
+const WHEN = {
+  today: "Today",
+  upcoming: "Upcoming",
+  past: "Past",
+} as const;
 
-type DisplayOrder = {
-  id: string;
-  customerName: string;
-  customerEmail: string;
-  vendorName: string;
-  status: string;
-  total: string;
-  createdAt: string;
-  raw: GenericRow;
-};
+// Enough for a working list; search narrows it further.
+const ROW_LIMIT = 200;
 
-function stringValue(
-  row: GenericRow,
-  ...keys: string[]
-) {
-  for (const key of keys) {
-    const value = row[key];
-
-    if (
-      typeof value === "string" ||
-      typeof value === "number"
-    ) {
-      return String(value);
-    }
-  }
-
-  return "";
-}
-
-function numberValue(
-  row: GenericRow,
-  ...keys: string[]
-) {
-  for (const key of keys) {
-    const value = row[key];
-
-    if (typeof value === "number") {
-      return value;
-    }
-
-    if (typeof value === "string" && value.trim()) {
-      const parsed = Number(value);
-
-      if (!Number.isNaN(parsed)) {
-        return parsed;
-      }
-    }
-  }
-
-  return 0;
-}
-
-function formatMoney(amount: number) {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 2,
-  }).format(amount);
-}
-
-function formatDate(value: string) {
-  if (!value) {
-    return "Unknown";
-  }
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleString("en-NG");
-}
-
-function getProfileId(
-  order: GenericRow,
-  ...keys: string[]
-) {
-  return stringValue(order, ...keys);
-}
-
-function getStatusClass(status: string) {
-  const normalized = status.toLowerCase();
-
-  if (
-    normalized === "completed" ||
-    normalized === "delivered" ||
-    normalized === "paid"
-  ) {
-    return "bg-green-100 text-green-700";
-  }
-
-  if (
-    normalized === "cancelled" ||
-    normalized === "canceled" ||
-    normalized === "failed"
-  ) {
-    return "bg-red-100 text-red-700";
-  }
-
-  if (
-    normalized === "preparing" ||
-    normalized === "processing" ||
-    normalized === "confirmed"
-  ) {
-    return "bg-blue-100 text-blue-700";
-  }
-
-  return "bg-yellow-100 text-yellow-700";
-}
-
-export default async function AdminOrdersPage() {
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; q?: string; vendor?: string; when?: string }>;
+}) {
   await requireAdmin();
+  const params = await searchParams;
+  const tab: Tab = params.tab && params.tab in TABS ? (params.tab as Tab) : "all";
+  const query = (params.q ?? "").trim().toLowerCase().replace(/^#/, "");
+  const when = params.when && params.when in WHEN ? (params.when as keyof typeof WHEN) : "";
 
-  const admin = adminClient();
+  const { orders, people } = await loadAdminOrders();
 
-  const ordersResult = await admin
-    .from("orders")
-    .select("*")
-    .order("created_at", {
-      ascending: false,
+  const awaiting = orders.filter((order) => isPaid(order) && order.status === "pending");
+  const cancelled = orders.filter((order) => isCancelled(order.status));
+  const inTab = tab === "awaiting" ? awaiting : tab === "cancelled" ? cancelled : orders;
+
+  const vendorIds = [...new Set(orders.map((order) => order.vendor_id).filter(Boolean))] as string[];
+  const vendorOptions = vendorIds
+    .map((id) => ({ value: id, label: people.get(id)?.name ?? "Unknown kitchen" }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const vendor = params.vendor && vendorIds.includes(params.vendor) ? params.vendor : "";
+
+  const today = todayLagos();
+  const shown = inTab
+    .filter((order) => !vendor || order.vendor_id === vendor)
+    .filter((order) => {
+      if (!when) return true;
+      const day = deliveryDate(order.scheduled_time);
+      if (!day) return false;
+      return when === "today" ? day === today : when === "upcoming" ? day > today : day < today;
+    })
+    .filter((order) => {
+      if (!query) return true;
+      const customer = people.get(order.user_id ?? "");
+      return [
+        order.id,
+        customer?.name,
+        customer?.email,
+        people.get(order.vendor_id ?? "")?.name,
+        order.delivery_address,
+      ].some((value) => value?.toLowerCase().includes(query));
     });
 
-  if (ordersResult.error) {
-    throw new Error(
-      `Could not load orders: ${ordersResult.error.message}`,
-    );
-  }
-
-  const rawOrders =
-    (ordersResult.data || []) as unknown as GenericRow[];
-
-  const profileIds = Array.from(
-    new Set(
-      rawOrders
-        .flatMap((order) => [
-          getProfileId(
-            order,
-            "customer_id",
-            "customer_user_id",
-            "user_id",
-            "profile_id",
-          ),
-          getProfileId(
-            order,
-            "vendor_id",
-            "vendor_user_id",
-          ),
-        ])
-        .filter(Boolean),
-    ),
-  );
-
-  let profiles: ProfileRow[] = [];
-
-  if (profileIds.length > 0) {
-    const profilesResult = await admin
-      .from("profiles")
-      .select(
-        "id, email, full_name, business_name",
-      )
-      .in("id", profileIds);
-
-    if (profilesResult.error) {
-      throw new Error(
-        `Could not load order profiles: ${profilesResult.error.message}`,
-      );
-    }
-
-    profiles =
-      (profilesResult.data || []) as unknown as ProfileRow[];
-  }
-
-  const profileMap = new Map(
-    profiles.map((profile) => [
-      profile.id,
-      profile,
-    ]),
-  );
-
-  const orders: DisplayOrder[] = rawOrders.map((order) => {
-    const customerId = getProfileId(
-      order,
-      "customer_id",
-      "customer_user_id",
-      "user_id",
-      "profile_id",
-    );
-
-    const vendorId = getProfileId(
-      order,
-      "vendor_id",
-      "vendor_user_id",
-    );
-
-    const customer = profileMap.get(customerId);
-    const vendor = profileMap.get(vendorId);
-
-    const status =
-      stringValue(
-        order,
-        "status",
-        "order_status",
-        "payment_status",
-      ) || "unknown";
-
-    const total = numberValue(
-      order,
-      "total_amount",
-      "total",
-      "amount",
-      "grand_total",
-      "total_price",
-    );
-
-    const createdAt =
-      stringValue(
-        order,
-        "created_at",
-        "ordered_at",
-        "created",
-      );
-
-    return {
-      id:
-        stringValue(
-          order,
-          "id",
-          "order_id",
-          "reference",
-          "order_number",
-        ) || "Unknown order",
-      customerName:
-        customer?.full_name ||
-        customer?.email ||
-        "Unknown customer",
-      customerEmail: customer?.email || "Not provided",
-      vendorName:
-        vendor?.business_name ||
-        vendor?.full_name ||
-        "Unknown vendor",
-      status,
-      total: formatMoney(total),
-      createdAt: formatDate(createdAt),
-      raw: order,
-    };
-  });
+  const counts: Record<Tab, number> = {
+    all: orders.length,
+    awaiting: awaiting.length,
+    cancelled: cancelled.length,
+  };
+  const filtered = Boolean(query || vendor || when);
+  const tabHref = (key: Tab) => (key === "all" ? "/admin/orders" : `/admin/orders?tab=${key}`);
 
   return (
-    <main className="mx-auto max-w-7xl space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          Orders
-        </h1>
+    <AdminPage
+      title="Orders"
+      meta={
+        <TabLinks
+          label="Order lists"
+          tabs={(Object.keys(TABS) as Tab[]).map((key) => ({
+            href: tabHref(key),
+            label: `${TABS[key]} · ${counts[key]}`,
+            current: key === tab,
+          }))}
+        />
+      }
+    >
+      <form className="flex flex-wrap items-center gap-2" action="/admin/orders">
+        {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
+        <SearchField
+          label="Search orders"
+          placeholder="Order reference, customer or vendor"
+          defaultValue={params.q}
+        />
+        <FilterSelect
+          name="vendor"
+          label="Vendor"
+          value={vendor}
+          options={[{ value: "", label: "Any" }, ...vendorOptions]}
+        />
+        <FilterSelect
+          name="when"
+          label="Delivery"
+          value={when}
+          options={[
+            { value: "", label: "Any day" },
+            ...Object.entries(WHEN).map(([value, label]) => ({ value, label })),
+          ]}
+        />
+        <button type="submit" className={buttonClasses({ variant: "secondary", size: "m", className: "h-8" })}>
+          Apply
+        </button>
+        {filtered && (
+          <Link
+            href={tabHref(tab)}
+            className="focus-ring type-body-s-strong rounded-control px-2 text-fg-action hover:underline"
+          >
+            Clear
+          </Link>
+        )}
+      </form>
 
-        <p className="mt-2 text-gray-500">
-          Monitor marketplace orders, customers, vendors, totals,
-          and order statuses.
+      <Table
+        label={TABS[tab]}
+        head={["Order", "Customer", "Vendor", "Delivery", "Guests", "Total", "Status"]}
+        empty={
+          shown.length === 0 ? (
+            filtered ? (
+              <EmptyState title="No orders match">Try another search or clear the filters.</EmptyState>
+            ) : tab === "awaiting" ? (
+              <EmptyState title="No orders waiting">Paid orders appear here until their kitchen accepts or rejects them.</EmptyState>
+            ) : tab === "cancelled" ? (
+              <EmptyState title="No cancelled orders" />
+            ) : (
+              <EmptyState title="No orders yet">Orders appear here once customers check out.</EmptyState>
+            )
+          ) : undefined
+        }
+      >
+        {shown.slice(0, ROW_LIMIT).map((order) => {
+          const customer = people.get(order.user_id ?? "");
+          const kitchen = order.vendor_id ? people.get(order.vendor_id) : null;
+          return (
+            <tr key={order.id}>
+              <td className="whitespace-nowrap">
+                <span className="type-body-s-strong text-fg">{orderReference(order.id)}</span>
+                <span className="type-caption block text-fg-secondary">
+                  Placed {shortDateTime(order.created_at)}
+                </span>
+              </td>
+              <td>
+                <span className="type-body-s text-fg">{customer?.name ?? "Unknown customer"}</span>
+                {customer?.email && (
+                  <span className="type-caption block text-fg-secondary">{customer.email}</span>
+                )}
+              </td>
+              <td className="type-body-s">
+                {kitchen ? (
+                  <Link
+                    href={`/admin/vendors/${kitchen.id}`}
+                    className="focus-ring rounded-control hover:underline"
+                  >
+                    {kitchen.name}
+                  </Link>
+                ) : (
+                  "Unknown kitchen"
+                )}
+              </td>
+              <td className="max-w-[240px]">
+                <span className="type-body-s block whitespace-nowrap text-fg">
+                  {deliveryWhen(order.scheduled_time, order.delivery_window) || "—"}
+                </span>
+                {order.delivery_address && (
+                  <span className="type-caption block truncate text-fg-secondary" title={order.delivery_address}>
+                    {order.delivery_address}
+                  </span>
+                )}
+              </td>
+              <td className="type-body-s">{order.headcount ?? "—"}</td>
+              <td className="type-body-s whitespace-nowrap">{money(orderTotal(order))}</td>
+              <td>
+                <StatusBadge {...orderBadge(order.status, order.payment_status)} />
+              </td>
+            </tr>
+          );
+        })}
+      </Table>
+      {shown.length > ROW_LIMIT && (
+        <p className="type-caption text-fg-secondary">
+          Showing the newest {ROW_LIMIT} of {shown.length} orders. Search or
+          filter to find older ones.
         </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        <SummaryCard
-          label="Total orders"
-          value={orders.length}
-          className="bg-blue-50 text-blue-700"
-        />
-
-        <SummaryCard
-          label="Active orders"
-          value={
-            orders.filter((order) =>
-              [
-                "pending",
-                "confirmed",
-                "processing",
-                "preparing",
-                "ready",
-                "out_for_delivery",
-              ].includes(order.status.toLowerCase()),
-            ).length
-          }
-          className="bg-yellow-50 text-yellow-700"
-        />
-
-        <SummaryCard
-          label="Completed orders"
-          value={
-            orders.filter((order) =>
-              [
-                "completed",
-                "delivered",
-              ].includes(order.status.toLowerCase()),
-            ).length
-          }
-          className="bg-green-50 text-green-700"
-        />
-      </div>
-
-      {orders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-20 text-center">
-          <h2 className="text-xl font-bold text-gray-900">
-            No orders found
-          </h2>
-
-          <p className="mt-2 text-gray-500">
-            Marketplace orders will appear here when customers place
-            orders.
-          </p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <TableHeading>Order</TableHeading>
-                  <TableHeading>Customer</TableHeading>
-                  <TableHeading>Vendor</TableHeading>
-                  <TableHeading>Total</TableHeading>
-                  <TableHeading>Status</TableHeading>
-                  <TableHeading>Created</TableHeading>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-gray-200 bg-white">
-                {orders.map((order) => (
-                  <tr key={order.id}>
-                    <td className="whitespace-nowrap px-6 py-5">
-                      <p className="font-semibold text-gray-900">
-                        #{order.id}
-                      </p>
-                    </td>
-
-                    <td className="px-6 py-5">
-                      <p className="font-semibold text-gray-900">
-                        {order.customerName}
-                      </p>
-
-                      <p className="mt-1 text-sm text-gray-500">
-                        {order.customerEmail}
-                      </p>
-                    </td>
-
-                    <td className="whitespace-nowrap px-6 py-5 text-sm text-gray-700">
-                      {order.vendorName}
-                    </td>
-
-                    <td className="whitespace-nowrap px-6 py-5 text-sm font-semibold text-gray-900">
-                      {order.total}
-                    </td>
-
-                    <td className="whitespace-nowrap px-6 py-5">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-bold ${getStatusClass(
-                          order.status,
-                        )}`}
-                      >
-                        {order.status.replace(/_/g, " ")}
-                      </span>
-                    </td>
-
-                    <td className="whitespace-nowrap px-6 py-5 text-sm text-gray-500">
-                      {order.createdAt}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
       )}
-    </main>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  className,
-}: {
-  label: string;
-  value: number;
-  className: string;
-}) {
-  return (
-    <div className={`rounded-2xl p-5 ${className}`}>
-      <p className="text-sm font-semibold">
-        {label}
-      </p>
-
-      <p className="mt-2 text-3xl font-bold">
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function TableHeading({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wide text-gray-500">
-      {children}
-    </th>
+    </AdminPage>
   );
 }

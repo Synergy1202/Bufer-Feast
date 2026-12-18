@@ -66,10 +66,7 @@ async function getApplication(userId: string) {
 }
 
 function refreshAdminPages() {
-  revalidatePath("/admin");
-  revalidatePath("/admin/vendor-applications");
-  revalidatePath("/admin/vendors");
-  revalidatePath("/admin/security");
+  revalidatePath("/admin", "layout");
   revalidatePath("/vendor/pending");
 }
 
@@ -299,4 +296,48 @@ export async function requestVendorChanges(
   });
 
   refreshAdminPages();
+}
+
+export type DecisionState = { ok: boolean; message: string } | null;
+
+const DONE: Record<string, string> = {
+  approve: "Vendor approved. Their kitchen stays closed until they open it.",
+  reject: "Application rejected. The vendor can see your reason.",
+  changes: "Request sent. The vendor sees your comment and can upload new files.",
+  suspend: "Vendor suspended and closed to new orders.",
+};
+
+/** Form wrapper for the decision buttons on /admin/vendors/[id]. */
+export async function decideVendor(
+  _previous: DecisionState,
+  formData: FormData,
+): Promise<DecisionState> {
+  const intent = String(formData.get("intent") || "");
+  const userId = String(formData.get("userId") || "");
+  const note = String(formData.get("note") || "");
+  try {
+    switch (intent) {
+      case "approve":
+        await approveVendor(userId);
+        break;
+      case "reject":
+        await rejectVendor(userId, note);
+        break;
+      case "changes":
+        await requestVendorChanges(userId, formData.getAll("items").map(String), note);
+        break;
+      case "suspend":
+        await suspendVendor(userId, note);
+        break;
+      default:
+        return { ok: false, message: "Unknown action." };
+    }
+  } catch (error) {
+    console.error("Vendor decision failed:", error);
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "That didn't work. Please try again.",
+    };
+  }
+  return { ok: true, message: DONE[intent] };
 }

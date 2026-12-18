@@ -266,7 +266,13 @@ export function demoSeed(): Record<string, Row[]> {
     vendor_reviews,
     saved_addresses,
     vendor_location_changes: [],
-    support_requests: [],
-    admin_audit_logs: [],
+    support_requests: [
+      { id: UUID("d6000000", 1), email: "kemi@example.com", subject: "Changing the delivery address", message: "Can my next order go to our Lekki office instead of Yaba?", status: "open", created_at: at(-1, "16:05") },
+      { id: UUID("d6000000", 2), email: "chidi@example.com", subject: "Receipt for my order", message: "Please send a receipt with our company name on it.", status: "closed", created_at: at(-8, "09:30") },
+    ],
+    admin_audit_logs: [
+      ...[vendor, vendor2, vendor3].map((id, n) => ({ id: UUID("d7000000", n + 1), admin_user_id: admin, action: "vendor_approved", target_user_id: id, target_application_user_id: id, notes: "Vendor application approved.", metadata: {}, created_at: at(-60, "11:00") })),
+      { id: UUID("d7000000", 4), admin_user_id: admin, action: "vendor_changes_requested", target_user_id: applicant2, target_application_user_id: applicant2, notes: "The ID photo is blurred. Please upload a clearer photo of the front of your ID.", metadata: { items: ["id_document"] }, created_at: at(-1, "10:20") },
+    ],
   };
 }
