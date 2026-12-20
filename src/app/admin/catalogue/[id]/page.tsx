@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ds/card";
-import { MediaPlaceholder } from "@/components/ds/media-placeholder";
+import { SampleImage } from "@/components/ds/sample-image";
 import { StatusBadge } from "@/components/ds/status-badge";
 import { money } from "@/lib/format";
+import { sampleFoodImage } from "@/lib/sample-images";
 import { adminClient } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
 import { loadHiddenDishes } from "@/lib/server/dish-moderation";
@@ -81,7 +82,11 @@ export default async function AdminDishPage({
               className="aspect-[16/9] w-full rounded-card object-cover"
             />
           ) : (
-            <MediaPlaceholder label="No photo" className="aspect-[16/9] w-full" />
+            <SampleImage
+              src={sampleFoodImage(dish.title, dish.category)}
+              alt={`Sample photo for ${dish.title || "Untitled dish"}`}
+              className="aspect-[16/9] w-full rounded-card object-cover"
+            />
           )}
           {dish.description && <p className="type-body-m text-fg">{dish.description}</p>}
           <dl className="flex flex-col">

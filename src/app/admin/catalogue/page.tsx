@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { buttonClasses } from "@/components/ds/button";
+import { SampleImage } from "@/components/ds/sample-image";
 import { StatusBadge } from "@/components/ds/status-badge";
 import { money } from "@/lib/format";
+import { sampleFoodImage } from "@/lib/sample-images";
 import { adminClient } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
 import { loadHiddenDishes } from "@/lib/server/dish-moderation";
@@ -148,7 +150,13 @@ export default async function AdminCataloguePage({
                   // biome-ignore lint/performance/noImgElement: vendor photos come from storage at any size
                   <img src={dish.image_url} alt="" className="size-10 shrink-0 rounded-control object-cover" />
                 ) : (
-                  <span aria-hidden className="size-10 shrink-0 rounded-control bg-[linear-gradient(135deg,#fadbb8_0%,#ed9e61_71%)]" />
+                  <SampleImage
+                    src={sampleFoodImage(dish.title, dish.category)}
+                    alt=""
+                    width={40}
+                    height={40}
+                    className="size-10 shrink-0 rounded-control object-cover"
+                  />
                 )}
                 <Link
                   href={`/admin/catalogue/${dish.id}`}

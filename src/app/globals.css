@@ -226,6 +226,31 @@
   a {
     text-decoration: none;
   }
+
+  :where(a, button, select, summary, [role="button"], [role="link"], .cursor-pointer, input:where([type="button"], [type="submit"], [type="reset"])):not(:disabled):not([aria-disabled="true"]):not([data-no-press]) {
+    touch-action: manipulation;
+    transition: filter 120ms ease, transform 120ms ease;
+  }
+
+  :where(a, button, select, summary, [role="button"], [role="link"], .cursor-pointer, input:where([type="button"], [type="submit"], [type="reset"])):not(:disabled):not([aria-disabled="true"]):not([data-no-press]):hover {
+    filter: brightness(0.96);
+  }
+
+  :where(a, button, select, summary, [role="button"], [role="link"], .cursor-pointer, input:where([type="button"], [type="submit"], [type="reset"])):not(:disabled):not([aria-disabled="true"]):not([data-no-press]):active {
+    filter: brightness(0.9);
+    transform: translateY(1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(a, button, select, summary, [role="button"], [role="link"], .cursor-pointer, input:where([type="button"], [type="submit"], [type="reset"])):not(:disabled):not([aria-disabled="true"]):not([data-no-press]) {
+      transition: none;
+    }
+
+    :where(a, button, select, summary, [role="button"], [role="link"], .cursor-pointer, input:where([type="button"], [type="submit"], [type="reset"])):not(:disabled):not([aria-disabled="true"]):not([data-no-press]):active {
+      transform: none;
+    }
+  }
+
   input, select, textarea {
     max-width: 100%;
     min-width: 0;
@@ -247,6 +272,21 @@
 @keyframes pulse-glow {
   0%, 100% { opacity: 0.3; transform: scale(1); }
   50% { opacity: 0.5; transform: scale(1.1); }
+}
+
+@keyframes route-logo-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.route-logo-blink {
+  animation: route-logo-blink 750ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-logo-blink {
+    animation: none;
+  }
 }
 
 .animate-fade-in-up { animation: fade-in-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }

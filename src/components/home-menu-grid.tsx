@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/cart-context";
 import { ShoppingCart, Users, Flame } from "lucide-react";
+import { sampleFoodImage } from "@/lib/sample-images";
 
 export function HomeMenuGrid({ menus, vendors }: { menus: any[]; vendors: any[] }) {
   const router = useRouter();
@@ -78,11 +80,18 @@ export function HomeMenuGrid({ menus, vendors }: { menus: any[]; vendors: any[] 
               
               {/* Image Area */}
               <div className="relative h-64 overflow-hidden bg-gray-100">
-                                <img 
-                  src={menu.image_url || "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"} 
-                  alt={menu.title} 
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" 
-                  onError={(e) => { e.currentTarget.src = "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"; }}
+                <Image
+                  src={menu.image_url || sampleFoodImage(menu.title, menu.category)}
+                  alt={menu.title}
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                  className="object-cover group-hover:scale-110 transition-transform duration-700"
+                  onError={(e) => {
+                    if (!e.currentTarget.dataset.fallbackUsed) {
+                      e.currentTarget.dataset.fallbackUsed = "true";
+                      e.currentTarget.src = sampleFoodImage(menu.title, menu.category);
+                    }
+                  }}
                 />
                 <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-[#183e32] flex items-center gap-1 shadow-sm">
                   <Flame size={12} className="text-orange-500" /> {menu.category}

@@ -16,12 +16,13 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/ds/alert";
 import { Button, buttonClasses } from "@/components/ds/button";
 import { FeeList, FeeRow } from "@/components/ds/fee-row";
-import { MediaPlaceholder } from "@/components/ds/media-placeholder";
 import { QuantityStepper } from "@/components/ds/quantity-stepper";
+import { SampleImage } from "@/components/ds/sample-image";
 import type { PickedLocation } from "@/components/google-address-input";
 import { useCart } from "@/context/cart-context";
 import { readDeliveryLocation } from "@/lib/delivery-location";
 import { type DeliveryPlan, deliveryPlanQuery } from "@/lib/delivery-plan";
+import { sampleFoodImage } from "@/lib/sample-images";
 import {
   isPastCutoff,
   lagosClock,
@@ -384,9 +385,12 @@ function PlanRow({
             className="size-14 shrink-0 rounded-card object-cover"
           />
         ) : (
-          <MediaPlaceholder
-            label={menu.title}
-            className="size-14 shrink-0 p-2 [&>span]:hidden"
+          <SampleImage
+            src={sampleFoodImage(menu.title, menu.category)}
+            alt={`Sample photo for ${menu.title}`}
+            width={160}
+            height={160}
+            className="size-14 shrink-0 rounded-card object-cover"
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
