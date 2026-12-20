@@ -12,7 +12,7 @@ import { errorText, requestJson } from "@/lib/api-client";
 
 type AccountType = "customer" | "vendor";
 
-const CODE_LENGTH = 6;
+const CODE_LENGTH = 8;
 const RESEND_AFTER_SECONDS = 60;
 
 export function EmailOtpVerification({
@@ -56,7 +56,7 @@ export function EmailOtpVerification({
       return;
     }
     if (code.length !== CODE_LENGTH) {
-      setError("Enter the 6-digit code from your email.");
+      setError("Enter the 8-digit code from your email.");
       return;
     }
     setBusy(true);
@@ -101,7 +101,7 @@ export function EmailOtpVerification({
 
   return (
     <AuthShell
-      title="Enter the 6-digit code"
+      title="Enter the 8-digit code"
       back={{ href: changeHref, label: "Back" }}
       intro={
         <>
@@ -121,7 +121,7 @@ export function EmailOtpVerification({
 
       <form onSubmit={verifyCode} className="flex flex-col gap-3.5">
         <label htmlFor="email-otp" className="sr-only">
-          6-digit code
+          8-digit code
         </label>
         <div className="relative">
           {/* One real input for typing, pasting and autofill; the boxes only show it. */}
@@ -131,7 +131,7 @@ export function EmailOtpVerification({
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="[0-9]{6}"
+            pattern="[0-9]{8}"
             maxLength={CODE_LENGTH}
             value={code}
             onChange={(event) =>
@@ -143,7 +143,7 @@ export function EmailOtpVerification({
             className="peer absolute inset-0 z-10 w-full cursor-text opacity-0"
             required
           />
-          <div className="grid grid-cols-6 gap-2" aria-hidden>
+          <div className="grid grid-cols-8 gap-2" aria-hidden>
             {Array.from({ length: CODE_LENGTH }, (_, index) => {
               const active = index === Math.min(code.length, CODE_LENGTH - 1);
               return (
