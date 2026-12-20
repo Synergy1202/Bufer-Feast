@@ -15,12 +15,12 @@ export default async function AccountPage() {
     supabase.auth.getUser(),
     supabase
       .from("profiles")
-      .select("*")
+      .select("full_name, phone")
       .eq("id", customer.id)
       .maybeSingle(),
     supabase
       .from("saved_addresses")
-      .select("*")
+      .select("id, label, address")
       .eq("user_id", customer.id)
       .order("created_at", { ascending: false }),
   ]);
@@ -30,33 +30,20 @@ export default async function AccountPage() {
   }
 
   const user = userResult.user;
-
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] p-4">
-        <div className="bg-[#111111] p-8 rounded-3xl shadow-xl border border-[#333333] max-w-md text-center">
-          <h2 className="text-2xl font-bold text-white mb-2">
-            Access Denied
-          </h2>
-
-          <p className="text-[#a0a0a0] mb-6">
-            You must be logged in to view this page.
-          </p>
-
-          <a
-            href="/login"
-            className="inline-block px-6 py-3 bg-[#FF5500] text-white font-bold rounded-xl hover:bg-[#e64d00] transition-all"
-          >
-            Go to Login
-          </a>
-        </div>
-      </div>
+      <AccountClient
+        user={{ email: customer.email }}
+        profile={profile}
+        addresses={addresses || []}
+        signedOut
+      />
     );
   }
 
   return (
     <AccountClient
-      user={user}
+      user={{ email: user.email || customer.email }}
       profile={profile}
       addresses={addresses || []}
     />

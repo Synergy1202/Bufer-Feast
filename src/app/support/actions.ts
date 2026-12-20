@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { redirect } from "next/navigation";
 import { adminClient } from "@/lib/server/admin";
@@ -8,7 +8,7 @@ export async function submitSupportRequest(formData: FormData) {
   const subject = String(formData.get("subject") || "").trim().slice(0, 120);
   const message = String(formData.get("message") || "").trim().slice(0, 4000);
 
-  if (!email || !email.includes("@") || !subject || !message) {
+  if (!email?.includes("@") || !subject || !message) {
     throw new Error("Email, subject, and message are required.");
   }
 
@@ -24,5 +24,5 @@ export async function submitSupportRequest(formData: FormData) {
     throw new Error("Failed to submit support request. Please try again.");
   }
 
-  redirect("/?message=Support request submitted successfully! We will contact you soon.");
+  redirect("/support?sent=1");
 }

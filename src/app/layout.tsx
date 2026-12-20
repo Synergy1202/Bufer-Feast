@@ -74,12 +74,12 @@ export default async function RootLayout({
           on <body> itself, not on anything inside it. */}
       <body
         suppressHydrationWarning
-        className="flex min-h-screen flex-col bg-[#0a0a0a] text-white antialiased"
+        className="flex min-h-screen flex-col bg-canvas text-fg antialiased"
       >
         <CartProvider>
           <a
             href="#main-content"
-            className="sr-only absolute left-4 top-4 z-50 bg-[#FF5500] p-2 text-white focus:not-sr-only"
+            className="focus-ring sr-only absolute left-4 top-4 z-50 rounded-control bg-action p-2 text-fg-inverse focus:not-sr-only"
           >
             Skip to content
           </a>
