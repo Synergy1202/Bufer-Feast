@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/server/auth";
 import { adminClient } from "@/lib/server/admin";
 import { recordAdminAudit } from "@/lib/server/audit";
 import { changeItems } from "@/lib/vendor-changes";
+import { sendVendorRejectionEmail } from "@/lib/server/resend";
 
 function validateUserId(userId: string) {
   if (!userId || typeof userId !== "string") {
@@ -12,6 +13,10 @@ function validateUserId(userId: string) {
   }
 }
 
+function policyNumber(value: string | undefined, fallback: number) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
+}
 function cleanReason(reason: string) {
   const value = reason.trim();
 
@@ -42,7 +47,7 @@ async function getApplication(userId: string) {
   const result = await admin
     .from("fernami_vendor_applications")
     .select(
-      "user_id, email, business_name, status",
+      "user_id, email, business_name, status, reapplication_count",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -62,6 +67,7 @@ async function getApplication(userId: string) {
     email: string | null;
     business_name: string | null;
     status: string | null;
+    reapplication_count: number | null;
   };
 }
 
@@ -70,123 +76,71 @@ function refreshAdminPages() {
   revalidatePath("/vendor/pending");
 }
 
-export async function approveVendor(
-  userId: string,
-  note = "",
-): Promise<void> {
+export async function approveVendor(userId: string, note = ""): Promise<void> {
   const adminUser = await requireAdmin();
-  if (adminUser.id === userId) {
-    throw new Error("You cannot approve your own vendor application.");
-  }
-  const application = await getApplication(userId);
+  if (adminUser.id === userId) throw new Error("You cannot approve your own vendor application.");
+  await getApplication(userId);
   const admin = adminClient();
-  const now = new Date().toISOString();
-
-  const { error: applicationError } = await admin
-    .from("fernami_vendor_applications")
-    .update({
-      status: "approved",
-      reviewed_at: now,
-      reviewed_by: adminUser.id,
-      admin_notes:
-        note.trim() ||
-        "Application approved after administrator review.",
-      rejection_reason: null,
-      suspension_reason: null,
-    })
-    .eq("user_id", userId);
-
-  if (applicationError) {
-    throw new Error(
-      `Could not approve application: ${applicationError.message}`,
-    );
-  }
-
-  const { error: profileError } = await admin
-    .from("profiles")
-    .update({
-      role: "vendor",
-      status: "active",
-      is_open: false,
-      rejection_reason: null,
-      suspension_reason: null,
-    })
-    .eq("id", userId)
-    .eq("role", "vendor");
-
-  if (profileError) {
-    throw new Error(
-      `Could not activate vendor profile: ${profileError.message}`,
-    );
-  }
-
-  await recordAdminAudit({
-    adminUserId: adminUser.id,
-    action: "vendor_approved",
-    targetUserId: userId,
-    targetApplicationUserId: userId,
-    notes:
-      note.trim() ||
-      "Vendor application approved.",
+  const { error } = await admin.rpc("review_vendor_application", {
+    p_user_id: userId,
+    p_admin_id: adminUser.id,
+    p_decision: "approve",
+    p_reason: note.trim() || "Application approved after administrator review.",
+    p_max_resubmissions: policyNumber(process.env.VENDOR_MAX_RESUBMISSIONS, 2),
+    p_cooldown_days: policyNumber(process.env.VENDOR_REAPPLICATION_COOLDOWN_DAYS, 7),
   });
-
+  if (error) {
+    console.error("[vendor-review] approval failed", { code: error.code, message: error.message, userId });
+    if (/confirm the signup email/i.test(error.message)) throw new Error("The vendor must confirm their signup email before approval.");
+    throw new Error("The vendor application could not be approved. Refresh and try again.");
+  }
+  await recordAdminAudit({ adminUserId: adminUser.id, action: "vendor_approved", targetUserId: userId, targetApplicationUserId: userId, notes: note.trim() || "Vendor application approved." });
   refreshAdminPages();
 }
 
-export async function rejectVendor(
-  userId: string,
-  reason: string,
-): Promise<void> {
+export async function rejectVendor(userId: string, reason: string): Promise<void> {
   const adminUser = await requireAdmin();
   const rejectionReason = cleanReason(reason);
   const application = await getApplication(userId);
   const admin = adminClient();
-  const now = new Date().toISOString();
-
-  const { error: applicationError } = await admin
-    .from("fernami_vendor_applications")
-    .update({
-      status: "rejected",
-      reviewed_at: now,
-      reviewed_by: adminUser.id,
-      rejection_reason: rejectionReason,
-      admin_notes: rejectionReason,
-      suspension_reason: null,
-    })
-    .eq("user_id", userId);
-
-  if (applicationError) {
-    throw new Error(
-      `Could not reject application: ${applicationError.message}`,
-    );
-  }
-
-  const { error: profileError } = await admin
-    .from("profiles")
-    .update({
-      role: "vendor",
-      status: "rejected",
-      is_open: false,
-      rejection_reason: rejectionReason,
-      suspension_reason: null,
-    })
-    .eq("id", userId)
-    .eq("role", "vendor");
-
-  if (profileError) {
-    throw new Error(
-      `Could not update rejected vendor profile: ${profileError.message}`,
-    );
-  }
-
-  await recordAdminAudit({
-    adminUserId: adminUser.id,
-    action: "vendor_rejected",
-    targetUserId: userId,
-    targetApplicationUserId: userId,
-    notes: rejectionReason,
+  const maxResubmissions = policyNumber(process.env.VENDOR_MAX_RESUBMISSIONS, 2);
+  const cooldownDays = policyNumber(process.env.VENDOR_REAPPLICATION_COOLDOWN_DAYS, 7);
+  const { data, error } = await admin.rpc("review_vendor_application", {
+    p_user_id: userId,
+    p_admin_id: adminUser.id,
+    p_decision: "reject",
+    p_reason: rejectionReason,
+    p_max_resubmissions: maxResubmissions,
+    p_cooldown_days: cooldownDays,
   });
-
+  if (error) {
+    console.error("[vendor-review] rejection failed", { code: error.code, message: error.message, userId });
+    if (/confirm the signup email/i.test(error.message)) throw new Error("The vendor must confirm their signup email before review.");
+    throw new Error("The vendor application could not be rejected. Refresh and try again.");
+  }
+  const review = Array.isArray(data) ? data[0] : data;
+  const reapplicationAllowed = review?.reapplication_allowed === true;
+  const nextReapplicationAt = review?.next_reapplication_at || null;
+  const used = review?.reapplication_count ?? application.reapplication_count ?? 0;
+  const reviewedAt = review?.reviewed_at || new Date().toISOString();
+  await recordAdminAudit({ adminUserId: adminUser.id, action: "vendor_rejected", targetUserId: userId, targetApplicationUserId: userId, notes: rejectionReason });
+  try {
+    if (!application.email) throw new Error("The vendor application has no email address.");
+    await sendVendorRejectionEmail({
+      to: application.email,
+      businessName: application.business_name || "your business",
+      reason: rejectionReason,
+      reapplicationAllowed,
+      nextReapplicationAt,
+      remainingAttempts: Math.max(0, maxResubmissions - used),
+      idempotencyKey: `vendor-rejection-${userId}-${new Date(reviewedAt).getTime()}`,
+    });
+    await admin.from("fernami_vendor_applications").update({ rejection_email_status: "sent", rejection_email_sent_at: new Date().toISOString(), rejection_email_error: null }).eq("user_id", userId).eq("status", "rejected");
+  } catch (emailError) {
+    const message = emailError instanceof Error ? emailError.message : "Unknown email error";
+    console.error("[vendor-rejection-email] delivery failed", { userId, message });
+    await admin.from("fernami_vendor_applications").update({ rejection_email_status: "failed", rejection_email_error: message.slice(0, 500) }).eq("user_id", userId).eq("status", "rejected");
+  }
   refreshAdminPages();
 }
 
