@@ -9,6 +9,8 @@ const REDESIGNED_ROUTES = [
   "/orders",
   "/account",
   "/support",
+  "/about",
+  "/how-it-works",
   "/signup",
 ];
 const REDESIGNED_PREFIXES = [
