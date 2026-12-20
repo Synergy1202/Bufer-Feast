@@ -16,6 +16,7 @@ import {
 } from "@/lib/vendor-changes";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
 import { ChangesForm } from "./changes-form";
+import { reapplyVendor } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -42,9 +43,13 @@ type ApplicationRecord = {
   changes_requested_at?: string | null;
   changes_requested_note?: string | null;
   changes_requested_items?: string[] | null;
+  reapplication_count?: number | null;
+  reapplication_allowed?: boolean | null;
+  next_reapplication_at?: string | null;
 };
 
-export default async function VendorPendingPage() {
+export default async function VendorPendingPage({ searchParams }: { searchParams?: Promise<{ error?: string; submitted?: string }> }) {
+  const params = searchParams ? await searchParams : {};
   const customer = await verifiedCustomer();
   if (!customer) redirect("/login");
 
@@ -82,6 +87,19 @@ export default async function VendorPendingPage() {
       : status === "rejected" || rejectionReason
         ? "rejected"
         : "review";
+  const maxResubmissions = Number.isInteger(Number(process.env.VENDOR_MAX_RESUBMISSIONS)) && Number(process.env.VENDOR_MAX_RESUBMISSIONS) >= 0
+    ? Number(process.env.VENDOR_MAX_RESUBMISSIONS)
+    : 2;
+  const cooldownDays = Number.isInteger(Number(process.env.VENDOR_REAPPLICATION_COOLDOWN_DAYS)) && Number(process.env.VENDOR_REAPPLICATION_COOLDOWN_DAYS) >= 0
+    ? Number(process.env.VENDOR_REAPPLICATION_COOLDOWN_DAYS)
+    : 7;
+  const reapplicationCount = application?.reapplication_count || 0;
+  const nextReapplicationAt = application?.next_reapplication_at || (application?.reviewed_at
+    ? new Date(new Date(application.reviewed_at).getTime() + cooldownDays * 86400000).toISOString()
+    : null);
+  const reapplicationAvailable = state === "rejected" && reapplicationCount < maxResubmissions &&
+    (!nextReapplicationAt || Date.now() >= new Date(nextReapplicationAt).getTime());
+
   const name = profile.business_name || application?.business_name || "Your kitchen";
   const support = whatsappLink(
     `Hello Bufer Feast, I'm asking about the vendor application for ${name}.`,
@@ -215,6 +233,25 @@ export default async function VendorPendingPage() {
         </Reason>
       )}
 
+      {state === "rejected" && (
+        <Card className="flex flex-col gap-3 md:p-5">
+          <h2 className="type-heading-m text-fg">Reapply for vendor approval</h2>
+          {params.error && <Alert tone="warning" title="Unable to reapply">{params.error}</Alert>}
+          {params.submitted === "1" && <Alert tone="success" title="Application resubmitted">Your application has been returned to the review queue.</Alert>}
+          {reapplicationAvailable ? (
+            <>
+              <p className="type-body-m text-fg-secondary">You have used {reapplicationCount} of {maxResubmissions} permitted reapplications. Submitting again will return your existing application to review.</p>
+              <form action={reapplyVendor}>
+                <button type="submit" className={buttonClasses({ variant: "primary", size: "m" })}>Resubmit application</button>
+              </form>
+            </>
+          ) : nextReapplicationAt && reapplicationCount < maxResubmissions ? (
+            <p className="type-body-m text-fg-secondary">You may reapply after {new Date(nextReapplicationAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })} (Nigeria time).</p>
+          ) : (
+            <p className="type-body-m text-fg-secondary">The reapplication limit for this account has been reached. Please contact support if you need help.</p>
+          )}
+        </Card>
+      )}
       {state === "suspended" && (
         <Reason icon={<ShieldAlert size={20} strokeWidth={2} absoluteStrokeWidth aria-hidden />} title="Reason">
           {suspensionReason || "No reason was recorded."}
