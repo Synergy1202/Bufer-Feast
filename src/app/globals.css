@@ -229,7 +229,14 @@
 
   :where(a, button, select, summary, [role="button"], [role="link"], .cursor-pointer, input:where([type="button"], [type="submit"], [type="reset"])):not(:disabled):not([aria-disabled="true"]):not([data-no-press]) {
     touch-action: manipulation;
-    transition: filter 120ms ease, transform 120ms ease;
+    transition:
+      filter 120ms ease,
+      transform 120ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms ease,
+      opacity 160ms ease;
   }
 
   :where(a, button, select, summary, [role="button"], [role="link"], .cursor-pointer, input:where([type="button"], [type="submit"], [type="reset"])):not(:disabled):not([aria-disabled="true"]):not([data-no-press]):hover {
@@ -279,12 +286,34 @@
   50% { opacity: 0.25; }
 }
 
+@keyframes page-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes surface-enter {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .route-logo-blink {
   animation: route-logo-blink 750ms ease-in-out infinite;
 }
 
+.page-enter {
+  animation: page-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.surface-enter {
+  animation: surface-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .route-logo-blink {
+    animation: none;
+  }
+  .page-enter,
+  .surface-enter {
     animation: none;
   }
 }

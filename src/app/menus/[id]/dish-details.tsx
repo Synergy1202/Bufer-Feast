@@ -157,7 +157,7 @@ export function DishDetails({
 
   return (
     <div className="bg-canvas text-fg">
-      <div className="mx-auto max-w-[1200px] md:px-6 md:py-6">
+      <div className="page-enter mx-auto max-w-[1200px] md:px-6 md:py-6">
         <div className="px-4 pt-3 pb-2 md:p-0 md:pb-4">
           <Link
             href={`/kitchens/${kitchen.id}${planQuery}`}

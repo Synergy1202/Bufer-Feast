@@ -59,7 +59,7 @@ export default async function HomePage() {
 
   return (
     <div className="bg-canvas text-fg">
-      <section className="mx-auto grid max-w-[1200px] gap-5 px-4 pt-4 pb-6 md:grid-cols-[1fr_minmax(0,460px)] md:items-center md:gap-16 md:px-6 md:py-16">
+      <section className="page-enter mx-auto grid max-w-[1200px] gap-5 px-4 pt-4 pb-6 md:grid-cols-[1fr_minmax(0,460px)] md:items-center md:gap-16 md:px-6 md:py-16">
         <div className="flex flex-col gap-1.5 md:gap-4">
           <h1 className="type-display-l text-fg md:type-display-xl">
             Bulk food for your office, home or event

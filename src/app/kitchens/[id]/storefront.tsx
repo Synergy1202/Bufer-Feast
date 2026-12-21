@@ -210,7 +210,7 @@ export function Storefront({
         {announcement}
       </p>
 
-      <div className="mx-auto flex max-w-[1200px] flex-col md:gap-6 md:px-6 md:py-6">
+      <div className="page-enter mx-auto flex max-w-[1200px] flex-col md:gap-6 md:px-6 md:py-6">
         <div className="px-4 pt-3 pb-2 md:p-0">
           <BackLink href={backHref} />
         </div>

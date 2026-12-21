@@ -35,7 +35,7 @@ const steps = [
 export default function HowItWorksPage() {
   return (
     <div className="bg-canvas text-fg">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-6 md:gap-10 md:px-6 md:py-12">
+      <div className="page-enter mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-6 md:gap-10 md:px-6 md:py-12">
         <section
           aria-labelledby="how-it-works-title"
           className="max-w-3xl"

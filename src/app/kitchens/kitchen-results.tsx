@@ -305,7 +305,7 @@ export function KitchenResults({
         onPlanChange={handlePlanChange}
       />
 
-      <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-4 md:px-6 md:py-8 lg:grid-cols-[272px_minmax(0,1fr)]">
+      <div className="page-enter mx-auto grid max-w-[1200px] gap-8 px-4 py-4 md:px-6 md:py-8 lg:grid-cols-[272px_minmax(0,1fr)]">
         <aside className={kitchens.length > 0 ? "hidden lg:block" : "hidden"}>
           <FilterSidebar
             filters={filters}

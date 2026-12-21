@@ -46,7 +46,7 @@ const supportLinks = [
 export default function About() {
   return (
     <div className="bg-canvas text-fg">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-4 py-6 md:gap-8 md:px-6 md:py-12">
+      <div className="page-enter mx-auto flex max-w-[1200px] flex-col gap-5 px-4 py-6 md:gap-8 md:px-6 md:py-12">
         <section
           aria-labelledby="about-title"
           className="grid overflow-hidden rounded-panel border border-line bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]"

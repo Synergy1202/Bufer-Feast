@@ -14,7 +14,7 @@ export function CustomerPage({
 }) {
   return (
     <div className="bg-canvas text-fg">
-      <div className="mx-auto flex max-w-[640px] flex-col gap-4 px-4 py-4 md:py-8">
+      <div className="page-enter mx-auto flex max-w-[640px] flex-col gap-4 px-4 py-4 md:py-8">
         {back && (
           <Link
             href={back.href}

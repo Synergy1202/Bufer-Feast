@@ -238,7 +238,7 @@ export function Basket() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-canvas text-fg">
-      <div className="mx-auto flex max-w-[720px] flex-col gap-3.5 px-4 py-4 md:px-6 md:py-8">
+      <div className="page-enter mx-auto flex max-w-[720px] flex-col gap-3.5 px-4 py-4 md:px-6 md:py-8">
         <Link
           href="/kitchens"
           className="focus-ring type-body-s-strong -ml-1 inline-flex h-11 items-center gap-1 self-start rounded-control pr-2 text-fg-secondary hover:text-fg"
