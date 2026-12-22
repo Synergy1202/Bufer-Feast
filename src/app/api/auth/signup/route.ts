@@ -9,8 +9,7 @@ export const runtime = "nodejs";
 // Validation for Customer
 const customerSchema = z.object({
   role: z.literal("customer"),
-  firstName: z.string().min(2, "First name is required"),
-  lastName: z.string().min(2, "Last name is required"),
+  full_name: z.string().trim().min(2, "Name is required"),
   email: z.string().email("Invalid email address"),
   phone: z.string().optional(),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -54,7 +53,7 @@ export async function POST(request: Request) {
 
     // 2. Prepare metadata to save alongside the user
     const metadata: any = {
-      full_name: parsedData.role === "vendor" ? parsedData.fullName : `${parsedData.firstName} ${parsedData.lastName}`,
+      full_name: parsedData.role === "vendor" ? parsedData.fullName : parsedData.full_name,
       role: parsedData.role,
     };
 
