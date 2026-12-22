@@ -38,21 +38,21 @@ async function getSupabaseClient() {
   );
 }
 
-// ✅ FIXED: Uses .upsert() to create the row if it's missing, or update it if it exists
 export async function updateFullName(fullName: string) {
   const supabase = await getSupabaseClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) throw new Error("Not authenticated. Please log in again.");
 
-  const { error, data } = await supabase
+  const clean = String(fullName ?? "").trim().slice(0, 120);
+  if (clean.length < 2) throw new Error("Please enter your name.");
+
+  const { error } = await supabase
     .from("profiles")
-    .upsert({ id: user.id, full_name: fullName })
-    .select()
+    .upsert({ id: user.id, full_name: clean })
+    .select("id")
     .single();
-    
+
   if (error) throw new Error(error.message);
-  
-  console.log("✅ SERVER ACTION: Name upserted in DB:", data);
   return { success: true };
 }
 
@@ -61,15 +61,61 @@ export async function updatePhone(phone: string) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) throw new Error("Not authenticated. Please log in again.");
 
-  const { error, data } = await supabase
+  const clean = String(phone ?? "").trim().slice(0, 30);
+  if (clean.length < 7) throw new Error("Please enter a valid phone number.");
+
+  const { error } = await supabase
     .from("profiles")
-    .upsert({ id: user.id, phone })
-    .select()
+    .upsert({ id: user.id, phone: clean })
+    .select("id")
     .single();
-    
+
   if (error) throw new Error(error.message);
-  
-  console.log("✅ SERVER ACTION: Phone upserted in DB:", data);
+  return { success: true };
+}
+
+export async function updateProfileDetails(input: {
+  fullName: string;
+  birthday?: string;
+  marketingOptIn: boolean;
+}) {
+  const supabase = await getSupabaseClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) throw new Error("Not authenticated. Please log in again.");
+
+  const cleanName = String(input.fullName ?? "").trim().slice(0, 120);
+  if (cleanName.length < 2) throw new Error("Please enter your name.");
+
+  const birthdayRaw = String(input.birthday ?? "").trim();
+  let birthday: string | null = null;
+  if (birthdayRaw) {
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(birthdayRaw)
+      ? birthdayRaw
+      : (() => {
+          const m = birthdayRaw.match(/^(\d{1,2})\s*\/\s*(\d{1,2})$/);
+          if (!m) return null;
+          const day = m[1].padStart(2, "0");
+          const month = m[2].padStart(2, "0");
+          return `2000-${month}-${day}`;
+        })();
+    if (!iso || Number.isNaN(new Date(iso).getTime())) {
+      throw new Error("Enter birthday as DD/MM or YYYY-MM-DD.");
+    }
+    birthday = iso;
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({
+      id: user.id,
+      full_name: cleanName,
+      birthday,
+      marketing_opt_in: !!input.marketingOptIn,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(error.message);
   return { success: true };
 }
 
@@ -124,18 +170,17 @@ export async function logout(): Promise<{ success: boolean }> {
     return { success: true };
   }
   const supabase = await getSupabaseClient();
-
   const { error } = await supabase.auth.signOut();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return {
-    success: true,
-  };
+  if (error) throw new Error(error.message);
+  return { success: true };
 }
 
-// Keep this alias so any existing account page code using logoutUser()
-// continues to work.
+export async function logoutOtherDevices(): Promise<{ success: boolean }> {
+  if (isDemoMode()) return { success: true };
+  const supabase = await getSupabaseClient();
+  const { error } = await supabase.auth.signOut({ scope: "global" });
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
 export const logoutUser = logout;

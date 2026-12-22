@@ -48,7 +48,7 @@ export function TimelineStep({
           className={cn(
             "flex size-7 shrink-0 items-center justify-center rounded-full",
             state === "done" && "bg-success text-fg-inverse",
-            state === "current" && "bg-action",
+            state === "current" && "border-2 border-action bg-action-subtle",
             state === "upcoming" && "border-2 border-line-strong bg-surface",
             state === "issue" && "bg-danger text-fg-inverse",
           )}
@@ -57,7 +57,7 @@ export function TimelineStep({
             <Check size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden />
           )}
           {state === "current" && (
-            <span className="size-2.5 rounded-full bg-surface" />
+            <span className="size-2.5 rounded-full bg-action" />
           )}
           {state === "issue" && (
             <TriangleAlert

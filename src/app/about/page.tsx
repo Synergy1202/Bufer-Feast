@@ -1,180 +1,333 @@
-import { ArrowRight, Mail, MessageCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  BadgeCheck,
+  CalendarDays,
+  Lock,
+  MapPin,
+  ShieldCheck,
+  Star,
+  Users,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { buttonClasses } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
+import { StatusBadge } from "@/components/ds/status-badge";
 
-export const metadata: Metadata = { title: "About Bufer Feast" };
+export const metadata: Metadata = {
+  title: "About us",
+};
 
-const values = [
+const whatWeDo = [
   {
-    title: "Trust comes first.",
-    description: "Good food and honest dealing build lasting customers.",
+    icon: CalendarDays,
+    title: "Show who can deliver on your date",
+    body: "Results only include vendors who deliver to your area on your date, with capacity for your guest count.",
   },
   {
-    title: "Cooks deserve fair treatment.",
-    description: "Their skill is the heart of every celebration.",
+    icon: Users,
+    title: "Order by guest count",
+    body: "Our quantity calculator suggests trays, platters and portions from your headcount. Every suggestion stays editable.",
   },
   {
-    title: "Clear beats complicated.",
-    description: "Prices, dates, and terms should be easy to understand.",
-  },
-  {
-    title: "Every table matters.",
-    description: "Whether you are feeding 10 people or 100.",
+    icon: ShieldCheck,
+    title: "Pay and track with confidence",
+    body: "Payments run through a licensed Nigerian payment provider. You see when the vendor accepts, and every step after.",
   },
 ];
 
-const supportLinks = [
+const howItWorks = [
   {
-    href: "https://wa.me/2349131246555",
-    label: "WhatsApp",
-    detail: "+234 913 124 6555",
-    icon: MessageCircle,
-    external: true,
+    step: "1",
+    title: "Tell us where, when and how many",
+    body: "Area, delivery date, number of guests and occasion.",
   },
   {
-    href: "mailto:buferfeast@gmail.com",
-    label: "Email",
-    detail: "buferfeast@gmail.com",
-    icon: Mail,
-    external: false,
+    step: "2",
+    title: "Choose a vendor and quantities",
+    body: "Compare menus, prices per unit, lead times and allergens.",
+  },
+  {
+    step: "3",
+    title: "Pay — the vendor confirms",
+    body: "The vendor accepts within 2 hours, or you get a full refund.",
+  },
+  {
+    step: "4",
+    title: "Track it to your door",
+    body: "Status updates at every step; live map where the rider's partner supports it.",
+  },
+];
+
+const trustItems = [
+  {
+    icon: BadgeCheck,
+    title: "Verified vendors",
+    body: "We check each vendor's ID, bank account name and kitchen location before they can sell. The Verified badge appears only after that check.",
+  },
+  {
+    icon: Star,
+    title: "Honest reviews",
+    body: "Only customers with a completed order can leave a review.",
+  },
+  {
+    icon: AlertTriangle,
+    title: "Allergen information required",
+    body: "Vendors must declare allergens on every item, and you can add allergy notes to every order.",
+  },
+  {
+    icon: Lock,
+    title: "Secure payments",
+    body: "Card details are handled by our payment provider and never stored by Bufer Feast.",
+  },
+];
+
+const audiences = [
+  {
+    title: "Homes",
+    photo: "Family Sunday lunch",
+    image: "/assets/rice.webp",
+    body: "Weekend lunches, family gatherings and busy weeks.",
+  },
+  {
+    title: "Offices",
+    photo: "Office lunch trays",
+    image: "/assets/soup.webp",
+    body: "Team lunches, meetings and corporate events, with company invoices.",
+  },
+  {
+    title: "Events",
+    photo: "Party small chops table",
+    image: "/assets/fernami-food.jpg",
+    body: "Birthdays, weddings, naming ceremonies and celebrations.",
   },
 ];
 
 export default function About() {
   return (
     <div className="bg-canvas text-fg">
-      <div className="page-enter mx-auto flex max-w-[1200px] flex-col gap-5 px-4 py-6 md:gap-8 md:px-6 md:py-12">
+      <div className="page-enter mx-auto max-w-[1200px] px-4 py-6 md:px-6 md:py-10">
         <section
-          aria-labelledby="about-title"
-          className="grid overflow-hidden rounded-panel border border-line bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]"
+          aria-labelledby="about-hero-title"
+          className="grid items-center gap-8 rounded-panel bg-sunken px-6 py-8 md:px-10 md:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]"
         >
-          <div className="flex flex-col items-start gap-4 p-6 md:gap-5 md:p-10">
-            <p className="type-body-s-strong text-fg-action">About Bufer Feast</p>
+          <div>
+            <StatusBadge status="Demo data" className="h-5 pr-2 pl-1.5" />
             <h1
-              id="about-title"
-              className="type-display-l max-w-2xl text-fg md:type-display-xl"
+              id="about-hero-title"
+              className="type-display-xl mt-4 max-w-[560px] text-fg"
             >
-              Food for every table.
+              Bulk food from trusted local kitchens, scheduled for your day
             </h1>
-            <p className="type-body-l max-w-2xl text-fg-secondary">
-              Bufer Feast connects people who need food in bulk with cooks who
-              prepare it well. Whether it is a personal meal, wedding, naming
-              ceremony, birthday, funeral, office lunch, or family gathering, we
-              help you find the right cook, place your order, and get your food
-              on the day you need it.
+            <p className="type-body-m mt-4 max-w-[540px] text-fg-secondary">
+              Bufer Feast connects homes, offices and event hosts with verified
+              caterers, home cooks, restaurants and snack makers. Tell us where,
+              when and how many — we show who can deliver, help you order the
+              right amount, and keep you updated until the food arrives.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                href="/kitchens"
-                className={buttonClasses({ size: "m" })}
-              >
-                Find food
-                <ArrowRight size={16} aria-hidden />
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/kitchens" className={buttonClasses({ size: "l" })}>
+                Find vendors for your date
               </Link>
               <Link
                 href="/signup"
-                className={buttonClasses({ variant: "secondary", size: "m" })}
+                className={buttonClasses({ variant: "secondary", size: "l" })}
               >
-                Join as a cook
+                Become a vendor
               </Link>
             </div>
           </div>
-          <div className="relative min-h-[260px] border-t border-line bg-quiet lg:min-h-full lg:border-t-0 lg:border-l">
+          <div className="relative aspect-[16/9] overflow-hidden rounded-card bg-sunken">
             <Image
               src="/assets/hero.webp"
-              alt="A spread of freshly prepared food for a gathering"
+              alt="Spread of party trays, small chops and drinks on an office table"
               fill
-              sizes="(max-width: 1024px) 100vw, 420px"
+              sizes="(max-width: 1024px) 100vw, 460px"
               className="object-cover"
             />
           </div>
         </section>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <Card className="md:p-6">
-            <h2 className="type-heading-m text-fg">Why we exist</h2>
-            <p className="type-body-m mt-3 text-fg-secondary">
-              Ordering food for a crowd should not be a gamble. Buyers should not
-              have to depend on scattered chats, uncertain referrals, or deposits
-              to people they barely know. Talented cooks also deserve a way to
-              reach more customers without spending all their time chasing
-              payments. Bufer Feast is designed to help both sides.
-            </p>
-          </Card>
-          <Card className="md:p-6">
-            <h2 className="type-heading-m text-fg">How it works</h2>
-            <p className="type-body-m mt-3 text-fg-secondary">
-              Buyers browse cooks by category, choose a quantity and date, and
-              order in one place. Cooks receive organized orders and can serve
-              customers beyond their own circle. We aim to protect both sides of
-              every order.
-            </p>
-            <Link
-              href="/how-it-works"
-              className="focus-ring type-body-s-strong mt-4 inline-flex items-center gap-1 rounded-control text-fg-action hover:underline"
-            >
-              See the full guide
-              <ArrowRight size={16} aria-hidden />
-            </Link>
-          </Card>
-        </div>
-
-        <section aria-labelledby="beliefs-title" className="flex flex-col gap-4">
-          <h2 id="beliefs-title" className="type-heading-l text-fg">
-            What we believe
+        <section
+          aria-labelledby="manifesto-title"
+          className="mt-6 rounded-panel bg-ink px-6 py-10 md:px-10 md:py-14"
+        >
+          <h2
+            id="manifesto-title"
+            className="type-display-l max-w-[720px] text-fg-inverse"
+          >
+            We don&apos;t cook. Independent vendors do.
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {values.map((value) => (
-              <Card key={value.title} className="md:p-5">
-                <h3 className="type-body-m-strong text-fg">{value.title}</h3>
-                <p className="type-body-s mt-1.5 text-fg-secondary">
-                  {value.description}
-                </p>
+          <p className="type-body-m mt-4 max-w-[760px] text-fg-inverse/75">
+            Bufer Feast is a marketplace. Vendors prepare and pack every order;
+            we handle discovery, ordering, payment and delivery coordination —
+            and step in when something goes wrong.
+          </p>
+        </section>
+
+        <section aria-labelledby="what-we-do-title" className="mt-6 px-2 py-10">
+          <h2 id="what-we-do-title" className="type-heading-l mb-6 text-fg">
+            What we do
+          </h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            {whatWeDo.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Card key={item.title} className="p-5">
+                  <div className="mb-3 flex size-9 items-center justify-center rounded-md bg-action-subtle text-action">
+                    <Icon size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden />
+                  </div>
+                  <h3 className="type-body-m-strong text-fg">{item.title}</h3>
+                  <p className="type-body-s mt-1.5 text-fg-secondary">{item.body}</p>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="how-it-works-title"
+          className="mt-6 rounded-panel bg-sunken px-6 py-10 md:px-10"
+        >
+          <h2 id="how-it-works-title" className="type-heading-l mb-6 text-fg">
+            How it works
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {howItWorks.map((item) => (
+              <Card key={item.step} className="p-5">
+                <div className="type-caption mb-3 flex size-6 items-center justify-center rounded-full bg-ink text-fg-inverse">
+                  {item.step}
+                </div>
+                <h3 className="type-body-m-strong text-fg">{item.title}</h3>
+                <p className="type-body-s mt-1.5 text-fg-secondary">{item.body}</p>
               </Card>
+            ))}
+          </div>
+          <p className="type-caption mt-6 text-fg-tertiary">
+            Response window and refund timing are provisional (BRD §3). Refunds
+            return to your original payment method; timing depends on your bank
+            and provider.
+          </p>
+        </section>
+
+        <section
+          aria-labelledby="trust-title"
+          className="mt-6 grid items-center gap-8 px-2 py-10 lg:grid-cols-2"
+        >
+                    <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-sunken">
+            <Image
+              src="/assets/stew.webp"
+              alt="Vendor kitchen ? packing sealed trays"
+              fill
+              sizes="(max-width: 1024px) 100vw, 560px"
+              className="object-cover"
+            />
+          </div>
+          <div>
+            <h2 id="trust-title" className="type-heading-l text-fg">
+              How we keep it trustworthy
+            </h2>
+            <div className="mt-5 flex flex-col gap-4">
+              {trustItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.title} className="flex gap-3">
+                    <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success-subtle text-success">
+                      <Icon size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />
+                    </div>
+                    <div>
+                      <h3 className="type-body-s-strong text-fg">{item.title}</h3>
+                      <p className="type-body-s text-fg-secondary">{item.body}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="serve-title" className="mt-4 px-2 py-10">
+          <h2 id="serve-title" className="type-heading-l mb-6 text-fg">
+            Who we serve
+          </h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            {audiences.map((item) => (
+              <div key={item.title}>
+                <div className="relative aspect-[16/10] overflow-hidden rounded-card bg-sunken">
+                  <Image
+                    src={item.image}
+                    alt={item.photo}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover"
+                  />
+                </div>
+                <h3 className="type-body-m-strong mt-3 text-fg">{item.title}</h3>
+                <p className="type-body-s mt-1 text-fg-secondary">{item.body}</p>
+              </div>
             ))}
           </div>
         </section>
 
         <section
-          aria-labelledby="support-title"
-          className="rounded-panel border border-line-strong bg-action-subtle p-6 md:p-8"
+          aria-labelledby="story-title"
+          className="mt-6 grid gap-8 rounded-panel bg-sunken px-6 py-10 md:px-10 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
         >
-          <h2 id="support-title" className="type-heading-m text-fg">
-            Need help?
-          </h2>
-          <p className="type-body-m mt-2 text-fg-secondary">
-            Our support team is available every day from 8am to 9pm.
-          </p>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {supportLinks.map((link) => {
-              const Icon = link.icon;
-              return (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  target={link.external ? "_blank" : undefined}
-                  rel={link.external ? "noopener noreferrer" : undefined}
-                  className="focus-ring inline-flex min-h-12 items-center gap-3 rounded-control border border-line-strong bg-surface px-4 py-2.5 text-fg hover:bg-quiet"
-                >
-                  <Icon size={18} className="text-fg-action" aria-hidden />
-                  <span className="flex flex-col">
-                    <span className="type-body-s-strong">{link.label}</span>
-                    <span className="type-body-s text-fg-secondary break-words">
-                      {link.detail}
-                    </span>
-                  </span>
-                </a>
-              );
-            })}
-            <Link
-              href="/support"
-              className={buttonClasses({ variant: "secondary", size: "m", className: "sm:min-h-12" })}
-            >
-              Contact support
-            </Link>
+          <div>
+            <h2 id="story-title" className="type-heading-l text-fg">
+              Our story
+            </h2>
+            <div className="mt-3">
+              <StatusBadge status="Provisional" className="h-5 pr-2 pl-1.5" />
+            </div>
+          </div>
+          <div className="rounded-card border-2 border-dashed border-demo/50 bg-demo-subtle/50 p-5">
+            <p className="type-body-m-strong text-demo">
+              Placeholder — founder story to be written
+            </p>
+            <p className="type-body-s mt-2 text-fg-secondary">
+              Why Bufer Feast exists, who started it and the problem it solves
+              for Lagos hosts and kitchens.
+            </p>
+            <p className="type-body-s mt-2 text-fg-secondary">
+              Keep it to 2–3 short paragraphs and use real facts only; no
+              invented numbers, partners or awards.
+            </p>
+            <p className="type-body-s mt-2 text-fg-secondary">
+              Suggested inputs: founding moment · the gap between hosts and good
+              local kitchens · the pilot area · what &quot;trusted&quot; means to
+              the team.
+            </p>
+          </div>
+        </section>
+
+        <section aria-label="Get started" className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="rounded-card bg-action-subtle p-5">
+            <div className="flex items-center gap-2">
+              <MapPin size={16} className="text-action" aria-hidden />
+              <p className="type-body-s-strong text-fg">Starting in Yaba, Lagos</p>
+            </div>
+            <p className="type-body-s mt-2 text-fg-secondary">
+              We&apos;re piloting in one area first and adding more as vendors and
+              riders join.
+            </p>
+            <div className="mt-3">
+              <StatusBadge status="Decision needed" className="h-5 pr-2 pl-1.5" />
+            </div>
+          </div>
+          <div className="rounded-card bg-ink p-5">
+            <h2 className="type-heading-s text-fg-inverse">Cook for Lagos</h2>
+            <p className="type-body-s mt-2 text-fg-inverse/75">
+              Caterers, home cooks, restaurants, small chops makers and drink
+              suppliers: list your menu, set your capacity and get paid through
+              the platform.
+            </p>
+            <div className="mt-4">
+              <Link href="/signup" className={buttonClasses({ size: "m" })}>
+                Become a vendor
+              </Link>
+            </div>
           </div>
         </section>
       </div>

@@ -5,7 +5,6 @@ import { isRedesignedRoute } from "@/lib/redesign";
 import { CustomerFooter } from "./customer-footer";
 import { CustomerHeader } from "./customer-header";
 import GlobalNavClient from "./GlobalNavClient";
-import { SiteFooter } from "./site-footer";
 
 export function HeaderSwitch({
   isLoggedIn,
@@ -37,5 +36,5 @@ export function HeaderSwitch({
 export function FooterSwitch({ hideLegacy }: { hideLegacy: boolean }) {
   const pathname = usePathname();
   if (isRedesignedRoute(pathname)) return <CustomerFooter />;
-  return hideLegacy ? null : <SiteFooter />;
+  return hideLegacy ? null : <CustomerFooter />;
 }

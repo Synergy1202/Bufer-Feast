@@ -8,13 +8,26 @@ import { useState } from "react";
 import { Wordmark } from "@/components/ds/wordmark";
 import { useCart } from "@/context/cart-context";
 
-const links = [
+const appLinks = [
   { href: "/kitchens", label: "Find food" },
   { href: "/orders", label: "My orders" },
+  { href: "/support", label: "Help" },
+];
+
+const marketingLinks = [
+  { href: "/kitchens", label: "Browse vendors" },
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/about", label: "About us" },
+  { href: "/signup", label: "For vendors" },
+  { href: "/support", label: "Help" },
 ];
 
 const iconButton =
   "focus-ring relative flex size-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-quiet";
+
+function isActive(pathname: string, href: string) {
+  return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+}
 
 export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
   const pathname = usePathname();
@@ -22,6 +35,8 @@ export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const accountHref = isLoggedIn ? "/account" : "/login";
   const cartCount = items.length;
+  const marketing = pathname === "/about" || pathname === "/how-it-works";
+  const links = marketing ? marketingLinks : appLinks;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
@@ -35,27 +50,37 @@ export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-6 md:flex">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-current={pathname === link.href ? "page" : undefined}
-              className="focus-ring type-body-m-strong rounded-control text-fg-secondary hover:text-fg aria-[current=page]:text-fg"
-            >
-              {link.label}
-            </Link>
-          ))}
+          {links.map((link) => {
+            const active = isActive(pathname, link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "focus-ring type-body-m-strong rounded-control pb-0.5 transition-colors",
+                  active
+                    ? "border-b-2 border-action text-action"
+                    : "text-fg-secondary hover:text-fg",
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex-1" />
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/signup"
-            className="focus-ring type-body-m-strong hidden rounded-control text-fg-secondary hover:text-fg md:inline"
-          >
-            For vendors
-          </Link>
+          {!marketing && (
+            <Link
+              href="/signup"
+              className="focus-ring type-body-m-strong hidden rounded-control text-fg-secondary hover:text-fg md:inline"
+            >
+              For vendors
+            </Link>
+          )}
           <Link
             href="/basket"
             className={iconButton}
@@ -109,17 +134,23 @@ export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
           {[
             ...links,
             { href: accountHref, label: isLoggedIn ? "Account" : "Sign in" },
-            { href: "/signup", label: "For vendors" },
-          ].map((link) => (
-            <Link
-              key={link.href + link.label}
-              href={link.href}
-              onClick={() => setMenuOpen(false)}
-              className="focus-ring type-body-m-strong flex h-12 items-center rounded-control px-3 text-fg hover:bg-quiet"
-            >
-              {link.label}
-            </Link>
-          ))}
+          ].map((link) => {
+            const active = isActive(pathname, link.href);
+            return (
+              <Link
+                key={link.href + link.label}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "focus-ring type-body-m-strong flex h-12 items-center rounded-control px-3",
+                  active ? "bg-action-subtle text-action" : "text-fg hover:bg-quiet",
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
       )}
     </header>
