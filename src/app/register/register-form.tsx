@@ -28,8 +28,7 @@ export function RegisterForm({ next }: { next: string }) {
 
   // Controlled so a rejected submission doesn't clear what was typed.
   const [values, setValues] = useState({
-    first_name: "",
-    last_name: "",
+    full_name: "",
     phone: "",
     email: "",
     password: "",
@@ -76,22 +75,13 @@ export function RegisterForm({ next }: { next: string }) {
 
       <form action={formAction} className="flex flex-col gap-3.5">
         <input type="hidden" name="next" value={next} />
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            label="First name"
-            autoComplete="given-name"
-            required
-            maxLength={60}
-            {...field("first_name")}
-          />
-          <TextField
-            label="Last name"
-            autoComplete="family-name"
-            required
-            maxLength={60}
-            {...field("last_name")}
-          />
-        </div>
+        <TextField
+          label="Name"
+          autoComplete="name"
+          required
+          maxLength={120}
+          {...field("full_name")}
+        />
         <TextField
           label="Phone number"
           type="tel"
