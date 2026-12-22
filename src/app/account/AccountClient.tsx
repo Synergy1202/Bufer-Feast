@@ -252,10 +252,10 @@ export default function AccountClient({
 
           <form onSubmit={saveName} className="flex flex-col gap-3">
             <TextField
-              label="Full name"
+              label="Name"
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
-              placeholder="Your full name"
+              placeholder="Your name"
               autoComplete="name"
               required
             />
