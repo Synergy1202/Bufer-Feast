@@ -16,7 +16,7 @@ export function AuthShell({
 }) {
   return (
     <div className="bg-canvas text-fg">
-      <div className="mx-auto flex max-w-[440px] flex-col gap-3.5 px-4 py-4 md:py-10">
+      <div className="page-enter mx-auto flex max-w-[440px] flex-col gap-3.5 px-4 py-4 md:py-10">
         {back && (
           <Link
             href={back.href}

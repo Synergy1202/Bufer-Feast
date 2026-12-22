@@ -7,6 +7,7 @@ import GlobalNav from "@/components/GlobalNav";
 import { FooterSwitch } from "@/components/site-chrome";
 import { CartProvider } from "@/context/cart-context";
 import { FloatingSupportButton } from "@/components/FloatingSupportButton";
+import { RouteTransitionLoader } from "@/components/route-transition-loader";
 import "./globals.css";
 
 const dmSans = localFont({
@@ -97,6 +98,7 @@ export default async function RootLayout({
           <FooterSwitch hideLegacy={isPortalRoute} />
 
           <FloatingSupportButton />
+          <RouteTransitionLoader />
         </CartProvider>
       </body>
     </html>

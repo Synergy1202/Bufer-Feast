@@ -13,10 +13,11 @@ import { Alert } from "@/components/ds/alert";
 import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { Chip } from "@/components/ds/chip";
-import { MediaPlaceholder } from "@/components/ds/media-placeholder";
+import { SampleImage } from "@/components/ds/sample-image";
 import { StatusBadge } from "@/components/ds/status-badge";
 import { fieldBoxClasses, TextField } from "@/components/ds/text-field";
 import { naira, servingsLabel } from "@/lib/menu-rules";
+import { sampleFoodImage } from "@/lib/sample-images";
 import { type MenuFormState, saveMenu } from "./actions";
 import {
   ALLERGENS,
@@ -270,7 +271,11 @@ export function DishForm({
             // biome-ignore lint/performance/noImgElement: local blob previews
             <img src={preview} alt="" className="aspect-[4/3] w-full rounded-card object-cover" />
           ) : (
-            <MediaPlaceholder label="No photo yet" className="aspect-[4/3] w-full rounded-card" />
+            <SampleImage
+              src={sampleFoodImage(title, dish.category)}
+              alt="Sample dish photo"
+              className="aspect-[4/3] w-full rounded-card object-cover"
+            />
           )}
           <p className="type-body-m-strong text-fg">{title || "Dish name"}</p>
           <p className="type-body-s text-fg-secondary">

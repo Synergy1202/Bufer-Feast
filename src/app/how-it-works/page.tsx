@@ -1,47 +1,103 @@
+import { ArrowRight, Search, Sliders, Truck } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Search, Sliders, Truck } from "lucide-react";
+import { buttonClasses } from "@/components/ds/button";
+import { Card } from "@/components/ds/card";
+
+export const metadata: Metadata = {
+  title: "How it works",
+};
+
+const steps = [
+  {
+    number: "Step 1",
+    title: "Find a kitchen",
+    description:
+      "Browse menus from verified cooks and food businesses that can handle bulk orders.",
+    icon: Search,
+  },
+  {
+    number: "Step 2",
+    title: "Set your order",
+    description:
+      "Choose the dishes, headcount, and delivery date that fit your gathering.",
+    icon: Sliders,
+  },
+  {
+    number: "Step 3",
+    title: "Get your food",
+    description:
+      "Place the order and the kitchen prepares it for the time you selected.",
+    icon: Truck,
+  },
+];
 
 export default function HowItWorksPage() {
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-      <div className="text-center mb-16">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">How JIE_Bulk_order Works</h1>
-        <p className="text-xl text-gray-600">Generous portions of home-style food, delivered to your doorstep.</p>
-      </div>
+    <div className="bg-canvas text-fg">
+      <div className="page-enter mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-6 md:gap-10 md:px-6 md:py-12">
+        <section
+          aria-labelledby="how-it-works-title"
+          className="max-w-3xl"
+        >
+          <p className="type-body-s-strong text-fg-action">How it works</p>
+          <h1
+            id="how-it-works-title"
+            className="type-display-l mt-3 text-fg md:type-display-xl"
+          >
+            Order bulk food without the back-and-forth.
+          </h1>
+          <p className="type-body-l mt-4 max-w-2xl text-fg-secondary">
+            Bufer Feast brings kitchens, quantities, and delivery details into
+            one place so you can plan food for a group with confidence.
+          </p>
+        </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
-        {/* Step 1 */}
-        <div className="text-center">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Search className="text-green-600" size={32} />
+        <section aria-label="Ordering steps" className="grid gap-4 md:grid-cols-3">
+          {steps.map((step) => {
+            const Icon = step.icon;
+            return (
+              <Card key={step.title} className="flex flex-col gap-4 md:p-6">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex size-12 items-center justify-center rounded-control bg-action-subtle text-fg-action">
+                    <Icon size={22} aria-hidden />
+                  </div>
+                  <p className="type-body-s-strong text-fg-tertiary">
+                    {step.number}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <h2 className="type-heading-m text-fg">{step.title}</h2>
+                  <p className="type-body-m text-fg-secondary">
+                    {step.description}
+                  </p>
+                </div>
+              </Card>
+            );
+          })}
+        </section>
+
+        <section className="rounded-panel border border-line bg-surface p-6 md:flex md:items-center md:justify-between md:gap-6 md:p-8">
+          <div className="flex flex-col gap-2">
+            <h2 className="type-heading-m text-fg">Ready to order?</h2>
+            <p className="type-body-m text-fg-secondary">
+              Start with a kitchen near you and build an order that fits your
+              headcount.
+            </p>
           </div>
-          <h3 className="text-xl font-bold text-gray-900 mb-2">1. Browse Local Kitchens</h3>
-          <p className="text-gray-600">Explore menus from verified home cooks and local vendors offering bulk, family-style meals.</p>
-        </div>
-
-        {/* Step 2 */}
-        <div className="text-center">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Sliders className="text-green-600" size={32} />
+          <div className="mt-5 flex flex-wrap items-center gap-4 md:mt-0 md:shrink-0">
+            <Link href="/kitchens" className={buttonClasses({ size: "m" })}>
+              Browse kitchens
+              <ArrowRight size={16} aria-hidden />
+            </Link>
+            <Link
+              href="/support"
+              className={buttonClasses({ variant: "secondary", size: "m" })}
+            >
+              Contact support
+            </Link>
           </div>
-          <h3 className="text-xl font-bold text-gray-900 mb-2">2. Customize Your Order</h3>
-          <p className="text-gray-600">Use our smart calculator to scale portions exactly for your headcount, whether it's 5 people or 50.</p>
-        </div>
-
-        {/* Step 3 */}
-        <div className="text-center">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Truck className="text-green-600" size={32} />
-          </div>
-          <h3 className="text-xl font-bold text-gray-900 mb-2">3. Enjoy Home-Style Food</h3>
-          <p className="text-gray-600">We handle the logistics. Fresh, hot meals arrive at your scheduled time, ready to serve.</p>
-        </div>
-      </div>
-
-      <div className="text-center mt-16">
-        <Link href="/" className="px-8 py-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-colors">
-          Start Ordering
-        </Link>
+        </section>
       </div>
     </div>
   );

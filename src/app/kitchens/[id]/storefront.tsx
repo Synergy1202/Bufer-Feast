@@ -17,9 +17,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/components/ds/alert";
 import { buttonClasses } from "@/components/ds/button";
 import { FeeList, FeeRow } from "@/components/ds/fee-row";
-import { MediaPlaceholder } from "@/components/ds/media-placeholder";
+import { SampleImage } from "@/components/ds/sample-image";
 import { KitchenCover } from "@/components/kitchen-cover";
 import type { KitchenCoverImage } from "@/lib/kitchen-covers";
+import { sampleFoodImage } from "@/lib/sample-images";
 import { QuantityStepper } from "@/components/ds/quantity-stepper";
 import { type CartItem, useCart } from "@/context/cart-context";
 import { readDeliveryLocation } from "@/lib/delivery-location";
@@ -209,7 +210,7 @@ export function Storefront({
         {announcement}
       </p>
 
-      <div className="mx-auto flex max-w-[1200px] flex-col md:gap-6 md:px-6 md:py-6">
+      <div className="page-enter mx-auto flex max-w-[1200px] flex-col md:gap-6 md:px-6 md:py-6">
         <div className="px-4 pt-3 pb-2 md:p-0">
           <BackLink href={backHref} />
         </div>
@@ -423,9 +424,12 @@ function MenuItemCard({
               className="size-[88px] shrink-0 rounded-card object-cover md:size-24"
             />
           ) : (
-            <MediaPlaceholder
-              label={menu.title}
-              className="size-[88px] shrink-0 md:size-24"
+            <SampleImage
+              src={sampleFoodImage(menu.title, menu.category)}
+              alt={`Sample photo for ${menu.title}`}
+              width={240}
+              height={240}
+              className="size-[88px] shrink-0 rounded-card object-cover md:size-24"
             />
           )}
         </Link>

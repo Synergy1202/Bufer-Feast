@@ -42,7 +42,7 @@ export function Dialog({
       onClose={onClose}
       onCancel={onClose}
       className={cn(
-        "m-auto w-[min(400px,calc(100vw-32px))] rounded-panel bg-surface p-6 text-fg shadow-overlay backdrop:bg-ink/40",
+        "m-auto w-[min(400px,calc(100vw-32px))] rounded-panel bg-surface p-6 text-fg shadow-overlay backdrop:bg-ink/40 open:animate-in open:fade-in-0 open:zoom-in-[0.98] open:duration-200 backdrop:duration-200",
         className,
       )}
     >

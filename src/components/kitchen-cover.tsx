@@ -1,11 +1,12 @@
 import { cn } from "cn";
-import { MediaPlaceholder } from "@/components/ds/media-placeholder";
+import { SampleImage } from "@/components/ds/sample-image";
 import type { KitchenCoverImage } from "@/lib/kitchen-covers";
+import { sampleKitchenLogo } from "@/lib/sample-images";
 
 /**
  * A kitchen's cover picture: its logo, shown whole on a plain background so
  * it isn't cropped; or else one of its dish photos, filling the space; or the
- * placeholder when it has neither.
+ * sample logo when it has neither.
  */
 export function KitchenCover({
   cover,
@@ -20,7 +21,20 @@ export function KitchenCover({
   name?: string;
   className?: string;
 }) {
-  if (!cover) return <MediaPlaceholder label={label} className={className} />;
+  if (!cover) {
+    return (
+      <SampleImage
+        src={sampleKitchenLogo(label)}
+        alt={`Sample logo for ${name}`}
+        width={480}
+        height={320}
+        className={cn(
+          "w-full rounded-card border-line border-b bg-surface object-contain p-4",
+          className,
+        )}
+      />
+    );
+  }
   return (
     // biome-ignore lint/performance/noImgElement: logos and dish photos come from Supabase storage, which next/image isn't configured for.
     <img

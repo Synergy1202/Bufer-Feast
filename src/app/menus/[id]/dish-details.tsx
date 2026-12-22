@@ -5,10 +5,11 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { Alert } from "@/components/ds/alert";
 import { Button } from "@/components/ds/button";
-import { MediaPlaceholder } from "@/components/ds/media-placeholder";
 import { QuantityStepper } from "@/components/ds/quantity-stepper";
+import { SampleImage } from "@/components/ds/sample-image";
 import { useCart } from "@/context/cart-context";
 import { type DeliveryPlan, deliveryPlanQuery } from "@/lib/delivery-plan";
+import { sampleFoodImage } from "@/lib/sample-images";
 import {
   cutoffTime,
   isPastCutoff,
@@ -156,7 +157,7 @@ export function DishDetails({
 
   return (
     <div className="bg-canvas text-fg">
-      <div className="mx-auto max-w-[1200px] md:px-6 md:py-6">
+      <div className="page-enter mx-auto max-w-[1200px] md:px-6 md:py-6">
         <div className="px-4 pt-3 pb-2 md:p-0 md:pb-4">
           <Link
             href={`/kitchens/${kitchen.id}${planQuery}`}
@@ -182,9 +183,10 @@ export function DishDetails({
                 className="h-[200px] w-full object-cover md:h-[360px] md:rounded-card"
               />
             ) : (
-              <MediaPlaceholder
-                label={dish.title}
-                className="h-[200px] rounded-none md:h-[360px] md:rounded-card"
+              <SampleImage
+                src={sampleFoodImage(dish.title, dish.category)}
+                alt={`Sample photo for ${dish.title}`}
+                className="h-[200px] w-full rounded-none object-cover md:h-[360px] md:rounded-card"
               />
             )}
           </div>

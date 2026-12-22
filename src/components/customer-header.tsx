@@ -104,7 +104,7 @@ export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
         <nav
           id="customer-menu"
           aria-label="Mobile"
-          className="border-t border-line bg-surface px-2 py-2 md:hidden"
+          className="surface-enter border-t border-line bg-surface px-2 py-2 md:hidden"
         >
           {[
             ...links,
