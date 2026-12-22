@@ -3,6 +3,9 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/server/admin";
+import { demoClient } from "@/lib/demo/client";
+import { isDemoMode } from "@/lib/demo/mode";
+import { setDemoUser } from "@/lib/demo/session";
 
 function getField(formData: FormData, ...names: string[]) {
   for (const name of names) {
@@ -66,6 +69,7 @@ function normalizeCategory(value: string) {
 }
 
 function getSupabasePublicClient() {
+  if (isDemoMode()) return demoClient();
   const url =
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.SUPABASE_URL;
@@ -527,6 +531,12 @@ export async function registerVendor(formData: FormData) {
     throw new Error(
       "Vendor application could not be completed.",
     );
+  }
+
+  // Demo mode has no confirmation email: sign the new applicant straight in.
+  if (isDemoMode()) {
+    await setDemoUser(userId);
+    redirect("/vendor/pending");
   }
 
   redirect(

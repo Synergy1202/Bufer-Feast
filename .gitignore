@@ -6,4 +6,9 @@
 *.tsbuildinfo
 .env*
 !.env.example
+GOOGLE-MAPS-SETUP.md
+PENDING-WORK.md
+BUILD-PLAN.md
+DEMO.md
 *.log
+public/demo/food/CREDITS.md

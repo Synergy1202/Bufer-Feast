@@ -1,8 +1,11 @@
 import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
+import { demoClient } from "@/lib/demo/client";
+import { isDemoMode } from "@/lib/demo/mode";
 
 export function adminClient() {
+  if (isDemoMode()) return demoClient();
   const url =
     process.env.SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL;

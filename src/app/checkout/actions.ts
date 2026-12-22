@@ -1,9 +1,12 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authClient, requireCustomer } from "@/lib/server/auth";
 import { requestShipbubbleRates, validateShipbubbleAddress } from "@/lib/server/shipbubble";
+import { getKitchenDistances, isCoordinate } from "@/lib/server/kitchen-distance";
+import { isApprovedVendorStatus } from "@/lib/vendor-status";
+import { adminClient } from "@/lib/server/admin";
 
 interface SubmittedCartItem {
   id?: string;
@@ -63,7 +66,7 @@ export async function getCheckoutData() {
       client
         .from("saved_addresses")
         .select(
-          "id, label, address, is_default, created_at",
+          "id, label, address, latitude, longitude, place_id, is_default, created_at",
         )
         .eq("user_id", customer.id)
         .order("is_default", {
@@ -94,8 +97,12 @@ export async function saveAddress(formData: FormData) {
 
   const label = textValue(formData.get("label"));
   const address = textValue(formData.get("address"));
-  const latitude = Number(formData.get("address_latitude"));
-  const longitude = Number(formData.get("address_longitude"));
+  // A missing pin must stay null: Number(null) is 0, which reads as a real
+  // place in the Gulf of Guinea and breaks the delivery-distance check.
+  const latitudeText = textValue(formData.get("address_latitude"));
+  const longitudeText = textValue(formData.get("address_longitude"));
+  const latitude = latitudeText ? Number(latitudeText) : Number.NaN;
+  const longitude = longitudeText ? Number(longitudeText) : Number.NaN;
   const placeId = textValue(formData.get("address_place_id"));
 
   if (!label || !address) {
@@ -148,6 +155,18 @@ export async function deleteAddress(id: string) {
 export async function placeOrderAction(formData: FormData) {
   const customer = await requireCustomer();
   const client = await authClient();
+
+  const { data: buyer } = await client
+    .from("profiles")
+    .select("role, status")
+    .eq("id", customer.id)
+    .maybeSingle();
+
+  if (buyer?.role !== "customer" || buyer.status !== "active") {
+    throw new Error(
+      "Only verified customer accounts can place orders.",
+    );
+  }
 
   const deliveryAddress = textValue(
     formData.get("delivery_address"),
@@ -278,7 +297,7 @@ export async function placeOrderAction(formData: FormData) {
     );
   }
 
-  if (vendor.status !== "active") {
+  if (!isApprovedVendorStatus(vendor.status)) {
     throw new Error(
       "This kitchen is not currently approved.",
     );
@@ -288,6 +307,56 @@ export async function placeOrderAction(formData: FormData) {
     throw new Error(
       "This kitchen is currently closed.",
     );
+  }
+
+  const savedAddressId = textValue(formData.get("saved_address_id"));
+  let deliveryPoint: {
+    latitude: number;
+    longitude: number;
+    placeId: string | null;
+  } | null = null;
+
+  if (savedAddressId) {
+    const { data: savedAddress } = await client
+      .from("saved_addresses")
+      .select("address, latitude, longitude, place_id")
+      .eq("id", savedAddressId)
+      .eq("user_id", customer.id)
+      .maybeSingle();
+
+    if (
+      savedAddress &&
+      savedAddress.address === deliveryAddress &&
+      isCoordinate(savedAddress.latitude, savedAddress.longitude)
+    ) {
+      deliveryPoint = {
+        latitude: savedAddress.latitude,
+        longitude: savedAddress.longitude,
+        placeId: savedAddress.place_id || null,
+      };
+    }
+  }
+
+  let deliveryDistanceKm: number | null = null;
+
+  if (deliveryPoint) {
+    const distances = await getKitchenDistances(
+      client,
+      deliveryPoint.latitude,
+      deliveryPoint.longitude,
+      vendorId,
+    );
+    const distance = distances?.[0];
+
+    if (distance) {
+      deliveryDistanceKm = distance.distanceKm;
+
+      if (!distance.delivers) {
+        throw new Error(
+          `This kitchen doesn't deliver to your address (${distance.distanceKm.toFixed(1)} km away). Choose a closer kitchen or another address.`,
+        );
+      }
+    }
   }
 
   const menuIds = cleanItems.map(
@@ -396,10 +465,12 @@ export async function placeOrderAction(formData: FormData) {
     };
   });
 
+  const admin = adminClient();
+
   const {
     data: order,
     error: orderError,
-  } = await client
+  } = await admin
     .from("orders")
     .insert({
       user_id: customer.id,
@@ -418,6 +489,12 @@ export async function placeOrderAction(formData: FormData) {
         : null,
       status: "pending",
       payment_status: "unpaid",
+      ...(deliveryPoint && {
+        delivery_latitude: deliveryPoint.latitude,
+        delivery_longitude: deliveryPoint.longitude,
+        delivery_place_id: deliveryPoint.placeId,
+        delivery_distance_km: deliveryDistanceKm,
+      }),
     })
     .select("id")
     .single();
@@ -431,7 +508,7 @@ export async function placeOrderAction(formData: FormData) {
 
   const {
     error: itemsError,
-  } = await client
+  } = await admin
     .from("order_items")
     .insert(
       orderItems.map((item) => ({
@@ -441,7 +518,7 @@ export async function placeOrderAction(formData: FormData) {
     );
 
   if (itemsError) {
-    await client
+    await admin
       .from("orders")
       .delete()
       .eq("id", order.id)
@@ -500,7 +577,7 @@ export async function placeOrderAction(formData: FormData) {
   const selectedRate = rates.find((rate: { service_type?: string }) => rate.service_type === "pickup") || rates[0];
   if (!selectedRate) throw new Error("No Shipbubble delivery rate is available for this address.");
 
-  const { error: deliveryError } = await client
+  const { error: deliveryError } = await admin
     .from("orders")
     .update({
       delivery_provider: "shipbubble",
@@ -522,4 +599,61 @@ export async function placeOrderAction(formData: FormData) {
   revalidatePath("/admin/orders");
 
   redirect(`/api/payments/initialize?order_id=${encodeURIComponent(order.id)}`);
+}
+export type PlaceOrderState = { error: string };
+
+/**
+ * placeOrderAction for useActionState: problems come back as a message the
+ * page can show (thrown errors lose their message in production), while the
+ * redirect to payment still goes through.
+ */
+export async function placeOrder(
+  _previous: PlaceOrderState,
+  formData: FormData,
+): Promise<PlaceOrderState> {
+  try {
+    await placeOrderAction(formData);
+  } catch (error) {
+    unstable_rethrow(error);
+    return {
+      error:
+        error instanceof Error && error.message
+          ? error.message
+          : "We couldn't place your order. Please try again.",
+    };
+  }
+  return { error: "" };
+}
+
+export async function checkDeliveryArea(
+  savedAddressId: string,
+  vendorId: string,
+): Promise<{ distanceKm: number; delivers: boolean } | null> {
+  const customer = await requireCustomer();
+  const client = await authClient();
+
+  if (!savedAddressId || !vendorId) return null;
+
+  const { data: savedAddress } = await client
+    .from("saved_addresses")
+    .select("latitude, longitude")
+    .eq("id", savedAddressId)
+    .eq("user_id", customer.id)
+    .maybeSingle();
+
+  if (!savedAddress || !isCoordinate(savedAddress.latitude, savedAddress.longitude)) {
+    return null;
+  }
+
+  const distances = await getKitchenDistances(
+    client,
+    savedAddress.latitude,
+    savedAddress.longitude,
+    vendorId,
+  );
+  const distance = distances?.[0];
+
+  return distance
+    ? { distanceKm: distance.distanceKm, delivers: distance.delivers }
+    : null;
 }

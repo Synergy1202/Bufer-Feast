@@ -1,230 +1,206 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/server/auth";
+import { buttonClasses } from "@/components/ds/button";
+import { StatusBadge } from "@/components/ds/status-badge";
 import { adminClient } from "@/lib/server/admin";
+import { requireAdmin } from "@/lib/server/auth";
+import { hasOpenChangeRequest } from "@/lib/vendor-changes";
+import { VENDOR_TYPES, vendorTypeLabel } from "../admin-data";
+import {
+  AdminPage,
+  EmptyState,
+  FilterSelect,
+  SearchField,
+  shortDateTime,
+  Table,
+  TabLinks,
+} from "../admin-ui";
+import {
+  APPLICATION_COLUMNS,
+  documentsSent,
+  isPendingApplication,
+  type VendorApplication,
+  vendorBadge,
+  vendorName,
+} from "./application";
 
 export const dynamic = "force-dynamic";
 
-type VendorRow = {
-  id: string;
-  email: string | null;
-  full_name: string | null;
-  phone: string | null;
-  business_name: string | null;
-  vendor_type: string | null;
-  location: string | null;
-  status: string | null;
-  is_open: boolean | null;
-  created_at: string | null;
-};
+const TABS = {
+  pending: "Pending",
+  changes: "Changes requested",
+  all: "All vendors",
+} as const;
+type Tab = keyof typeof TABS;
 
-export default async function AdminVendorsPage() {
+export default async function AdminVendorsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; q?: string; type?: string; sort?: string }>;
+}) {
   await requireAdmin();
+  const params = await searchParams;
+  const tab: Tab = params.tab && params.tab in TABS ? (params.tab as Tab) : "pending";
+  const query = (params.q ?? "").trim().toLowerCase();
+  const type = params.type && params.type in VENDOR_TYPES ? params.type : "";
+  // Waiting applications are reviewed oldest first; the full list shows the newest first.
+  const sort = params.sort === "newest" || params.sort === "oldest"
+    ? params.sort
+    : tab === "all" ? "newest" : "oldest";
 
-  const admin = adminClient();
+  const client = adminClient();
+  const { data, error } = await client
+    .from("fernami_vendor_applications")
+    .select(APPLICATION_COLUMNS)
+    .order("submitted_at", { ascending: false });
+  if (error) throw new Error(`Could not load vendor applications: ${error.message}`);
+  const applications = (data ?? []) as unknown as VendorApplication[];
 
-  const result = await admin
+  const profiles = await client
     .from("profiles")
-    .select(
-      [
-        "id",
-        "email",
-        "full_name",
-        "phone",
-        "business_name",
-        "vendor_type",
-        "location",
-        "status",
-        "is_open",
-        "created_at",
-      ].join(", "),
-    )
-    .eq("role", "vendor")
-    .order("created_at", {
-      ascending: false,
+    .select("id, status")
+    .in("id", applications.map((application) => application.user_id));
+  if (profiles.error) throw new Error(profiles.error.message);
+  const profileStatus = new Map(
+    (profiles.data ?? []).map((profile) => [profile.id as string, profile.status as string | null]),
+  );
+
+  const pending = applications.filter(isPendingApplication);
+  const changes = pending.filter(hasOpenChangeRequest);
+  const inTab = tab === "pending" ? pending : tab === "changes" ? changes : applications;
+
+  const shown = inTab
+    .filter((application) => !type || (application.vendor_type ?? application.category) === type)
+    .filter((application) => {
+      if (!query) return true;
+      return [
+        application.business_name,
+        application.full_legal_name,
+        application.email,
+        application.phone,
+        application.location,
+        application.public_area,
+      ].some((value) => value?.toLowerCase().includes(query));
+    })
+    .sort((a, b) => {
+      const difference =
+        new Date(a.submitted_at ?? 0).getTime() - new Date(b.submitted_at ?? 0).getTime();
+      return sort === "oldest" ? difference : -difference;
     });
 
-  if (result.error) {
-    throw new Error(
-      `Could not load vendors: ${result.error.message}`,
-    );
-  }
-
-const vendors = (result.data || []) as unknown as VendorRow[];
-  return (
-    <main className="mx-auto max-w-7xl space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          Approved Vendors
-        </h1>
-
-        <p className="mt-2 text-gray-500">
-          View vendor accounts and their current marketplace status.
-        </p>
-      </div>
-
-      {vendors.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-20 text-center">
-          <h2 className="text-xl font-bold text-gray-900">
-            No vendors found
-          </h2>
-
-          <p className="mt-2 text-gray-500">
-            Approved vendor accounts will appear here.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {vendors.map((vendor) => {
-            const isActive =
-              vendor.status === "active" ||
-              vendor.status === "approved";
-
-            const isSuspended =
-              vendor.status === "suspended";
-
-            return (
-              <article
-                key={vendor.id}
-                className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
-              >
-                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h2 className="text-xl font-bold text-gray-900">
-                        {vendor.business_name ||
-                          "Unnamed vendor"}
-                      </h2>
-
-                      <StatusBadge status={vendor.status} />
-
-                      {isActive && (
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-bold ${
-                            vendor.is_open
-                              ? "bg-green-100 text-green-700"
-                              : "bg-gray-100 text-gray-600"
-                          }`}
-                        >
-                          {vendor.is_open
-                            ? "Kitchen open"
-                            : "Kitchen closed"}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-5 grid gap-4 text-sm md:grid-cols-2">
-                      <Detail
-                        label="Vendor name"
-                        value={vendor.full_name}
-                      />
-
-                      <Detail
-                        label="Email"
-                        value={vendor.email}
-                      />
-
-                      <Detail
-                        label="Phone"
-                        value={vendor.phone}
-                      />
-
-                      <Detail
-                        label="Category"
-                        value={vendor.vendor_type}
-                      />
-
-                      <Detail
-                        label="Location"
-                        value={vendor.location}
-                      />
-
-                      <Detail
-                        label="Joined"
-                        value={
-                          vendor.created_at
-                            ? new Date(
-                                vendor.created_at,
-                              ).toLocaleString()
-                            : null
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex min-w-48 flex-col gap-3">
-                    <Link
-                      href={`/admin/vendor-applications?user_id=${encodeURIComponent(
-                        vendor.id,
-                      )}`}
-                      className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-center text-sm font-bold text-blue-700 transition hover:bg-blue-100"
-                    >
-                      View application
-                    </Link>
-
-                    {isActive && !isSuspended && (
-                      <div className="rounded-xl bg-green-50 px-4 py-3 text-center text-sm font-semibold text-green-700">
-                        Active vendor
-                      </div>
-                    )}
-
-                    {isSuspended && (
-                      <div className="rounded-xl bg-orange-50 px-4 py-3 text-center text-sm font-semibold text-orange-700">
-                        Suspended vendor
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </main>
-  );
-}
-
-function StatusBadge({
-  status,
-}: {
-  status: string | null;
-}) {
-  const normalizedStatus = status || "unknown";
-
-  const classes =
-    normalizedStatus === "active" ||
-    normalizedStatus === "approved"
-      ? "bg-green-100 text-green-700"
-      : normalizedStatus === "suspended"
-        ? "bg-orange-100 text-orange-700"
-        : normalizedStatus === "rejected"
-          ? "bg-red-100 text-red-700"
-          : "bg-yellow-100 text-yellow-700";
+  const counts: Record<Tab, number> = {
+    pending: pending.length,
+    changes: changes.length,
+    all: applications.length,
+  };
+  const filtered = Boolean(query || type || params.sort);
 
   return (
-    <span
-      className={`rounded-full px-3 py-1 text-xs font-bold ${classes}`}
+    <AdminPage
+      title="Vendor verification"
+      meta={
+        <TabLinks
+          label="Vendor lists"
+          tabs={(Object.keys(TABS) as Tab[]).map((key) => ({
+            href: key === "pending" ? "/admin/vendors" : `/admin/vendors?tab=${key}`,
+            label: `${TABS[key]} · ${counts[key]}`,
+            current: key === tab,
+          }))}
+        />
+      }
     >
-      {normalizedStatus.replace(/_/g, " ")}
-    </span>
-  );
-}
+      <form className="flex flex-wrap items-center gap-2" action="/admin/vendors">
+        {tab !== "pending" && <input type="hidden" name="tab" value={tab} />}
+        <SearchField
+          label="Search vendors"
+          placeholder="Vendor, owner, email or phone"
+          defaultValue={params.q}
+        />
+        <FilterSelect
+          name="type"
+          label="Type"
+          value={type}
+          options={[
+            { value: "", label: "Any" },
+            ...Object.entries(VENDOR_TYPES).map(([value, label]) => ({ value, label })),
+          ]}
+        />
+        <FilterSelect
+          name="sort"
+          label="Sort"
+          value={params.sort === sort ? sort : ""}
+          options={[
+            { value: "", label: tab === "all" ? "Newest first" : "Oldest first" },
+            { value: tab === "all" ? "oldest" : "newest", label: tab === "all" ? "Oldest first" : "Newest first" },
+          ]}
+        />
+        <button type="submit" className={buttonClasses({ variant: "secondary", size: "m", className: "h-8" })}>
+          Apply
+        </button>
+        {filtered && (
+          <Link
+            href={tab === "pending" ? "/admin/vendors" : `/admin/vendors?tab=${tab}`}
+            className="focus-ring type-body-s-strong rounded-control px-2 text-fg-action hover:underline"
+          >
+            Clear
+          </Link>
+        )}
+      </form>
 
-function Detail({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | null | undefined;
-}) {
-  return (
-    <div className="rounded-xl bg-gray-50 p-4">
-      <p className="text-xs font-bold uppercase text-gray-500">
-        {label}
-      </p>
-
-      <p className="mt-1 break-words text-sm text-gray-900">
-        {value || "Not provided"}
-      </p>
-    </div>
+      <Table
+        label={TABS[tab]}
+        head={["Vendor", "Type", "Area", "Submitted", "Documents", "Status"]}
+        empty={
+          shown.length === 0 ? (
+            filtered ? (
+              <EmptyState title="No vendors match">Try another search or clear the filters.</EmptyState>
+            ) : tab === "pending" ? (
+              <EmptyState title="No applications waiting">New vendor applications appear here.</EmptyState>
+            ) : tab === "changes" ? (
+              <EmptyState title="No open requests">Applications you ask to send new files appear here until the vendor does.</EmptyState>
+            ) : (
+              <EmptyState title="No vendors yet">Vendor applications appear here.</EmptyState>
+            )
+          ) : undefined
+        }
+      >
+        {shown.map((application) => {
+          const badge = vendorBadge(application, profileStatus.get(application.user_id));
+          const resent =
+            application.resubmitted_at &&
+            new Date(application.resubmitted_at) > new Date(application.submitted_at ?? 0);
+          return (
+            <tr key={application.user_id} className="hover:bg-quiet">
+              <td>
+                <Link
+                  href={`/admin/vendors/${application.user_id}`}
+                  className="focus-ring type-body-s-strong rounded-control text-fg hover:underline"
+                >
+                  {vendorName(application)}
+                </Link>
+                <span className="type-caption block text-fg-secondary">
+                  {application.full_legal_name || application.full_name || "Owner not given"}
+                </span>
+              </td>
+              <td className="type-body-s">
+                {vendorTypeLabel(application.vendor_type ?? application.category)}
+              </td>
+              <td className="type-body-s max-w-[220px]">
+                {application.public_area || application.location || "—"}
+              </td>
+              <td className="type-body-s whitespace-nowrap">
+                {shortDateTime(resent ? application.resubmitted_at : application.submitted_at) ?? "—"}
+                {resent && (
+                  <span className="type-caption block text-fg-secondary">Sent again</span>
+                )}
+              </td>
+              <td className="type-body-s whitespace-nowrap">{documentsSent(application)} of 3</td>
+              <td>
+                <StatusBadge {...badge} />
+              </td>
+            </tr>
+          );
+        })}
+      </Table>
+    </AdminPage>
   );
 }

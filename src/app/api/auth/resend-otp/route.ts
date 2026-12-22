@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     });
     if (error) throw safeAuthFailure(error, "confirm");
 
-    return reply({ ok: true, message: "If this account is awaiting verification, a new six-digit code has been sent." });
+    return reply({ ok: true, message: "If this account is awaiting verification, a new 8-digit code has been sent." });
   } catch (error) {
     return apiError(error);
   }

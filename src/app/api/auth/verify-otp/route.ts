@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 const otpSchema = z.object({
   email: z.string().trim().email().max(320),
-  token: z.string().regex(/^[0-9]{6}$/, "Enter the six-digit code from your email."),
+  token: z.string().regex(/^[0-9]{8}$/, "Enter the 8-digit code from your email."),
 });
 
 export async function POST(request: Request) {
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     authRateLimit(request, "verify-otp");
     const { body } = await readJson(request);
     const parsed = otpSchema.safeParse(body);
-    if (!parsed.success) throw new AuthProblem("Enter a valid email address and six-digit code.", 400, "AUTH_INVALID_INPUT");
+    if (!parsed.success) throw new AuthProblem("Enter a valid email address and 8-digit code.", 400, "AUTH_INVALID_INPUT");
 
     const email = parsed.data.email.toLowerCase();
     const client = await authClient();

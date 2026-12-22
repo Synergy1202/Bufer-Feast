@@ -1,27 +1,35 @@
-"use client";
+﻿"use client";
 
-import Link from "next/link";
-import { useState, useTransition } from "react";
-import { 
+import { cn } from "cn";
+import {
   BarChart3,
   ClipboardCheck,
   ClipboardList,
   LogOut,
   Menu,
   Settings,
-  X,
-  ShieldCheck,
   ShoppingBag,
   Store,
+  Users,
   UtensilsCrossed,
+  X,
 } from "lucide-react";
-import { logoutAction } from "@/app/logout-action";
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { Wordmark } from "@/components/ds/wordmark";
+import { logoutCustomer } from "@/lib/auth-store";
+import { isApprovedVendorStatus } from "@/lib/vendor-status";
 
 interface GlobalNavClientProps {
   isLoggedIn: boolean;
   role: "customer" | "vendor" | "admin";
   accountStatus: string | null;
 }
+
+const navLink =
+  "focus-ring type-body-m-strong inline-flex items-center gap-2 rounded-control text-fg-secondary hover:text-fg";
+const mobileLink =
+  "focus-ring type-body-m-strong flex h-12 items-center rounded-control px-3 text-fg hover:bg-quiet";
 
 export default function GlobalNavClient({
   isLoggedIn,
@@ -33,255 +41,126 @@ export default function GlobalNavClient({
 
   function handleLogout() {
     startTransition(async () => {
-      await logoutAction();
-      window.location.href = "/login";
+      try {
+        await logoutCustomer();
+      } finally {
+        window.location.href = "/login";
+      }
     });
   }
 
-  const isAdmin =
-    role === "admin" && accountStatus === "active";
+  const isAdmin = role === "admin" && accountStatus === "active";
+  const isApprovedVendor = role === "vendor" && isApprovedVendorStatus(accountStatus);
+  const isPendingVendor = role === "vendor" && !isApprovedVendorStatus(accountStatus);
 
-  const isApprovedVendor =
-    role === "vendor" && accountStatus === "approved";
+  const brandHref = isAdmin ? "/admin" : isApprovedVendor ? "/vendor/dashboard" : "/";
 
-  const isPendingVendor =
-    role === "vendor" && accountStatus !== "approved";
-
-  const mobileLinks = isAdmin
+  const links = isAdmin
     ? [
-        ["Admin Dashboard", "/admin"],
-        ["Vendor Applications", "/admin/vendor-applications"],
-        ["Orders", "/admin/orders"],
-        ["Security", "/admin/security"],
-        ["Marketplace", "/kitchens"],
+        { href: "/admin", label: "Admin", icon: BarChart3 },
+        { href: "/admin/vendors", label: "Vendors", icon: ClipboardCheck },
+        { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
+        { href: "/admin/customers", label: "Customers", icon: Users },
+        { href: "/kitchens", label: "Marketplace", icon: Store },
       ]
     : isApprovedVendor
       ? [
-          ["Dashboard", "/vendor/dashboard"],
-          ["Menus", "/vendor/menus"],
-          ["Orders", "/vendor/orders"],
-          ["Prep Sheet", "/vendor/prep-sheet"],
-          ["Settings", "/vendor/settings"],
+          { href: "/vendor/dashboard", label: "Dashboard", icon: BarChart3 },
+          { href: "/vendor/menus", label: "Menus", icon: UtensilsCrossed },
+          { href: "/vendor/orders", label: "Orders", icon: ShoppingBag },
+          { href: "/vendor/prep-sheet", label: "Prep sheet", icon: ClipboardList },
+          { href: "/vendor/settings", label: "Settings", icon: Settings },
         ]
       : isPendingVendor
-        ? [["Application status", "/vendor/pending"], ["Home", "/"]]
+        ? [
+            { href: "/vendor/pending", label: "Application status" },
+            { href: "/", label: "Home" },
+          ]
         : [
-            ["Home", "/"],
-            ["Find Food", "/kitchens"],
-            ["Basket", "/basket"],
-            ["My Orders", "/orders"],
-            ["Account", "/account"],
+            { href: "/", label: "Home" },
+            { href: "/kitchens", label: "Find food" },
+            { href: "/basket", label: "Basket" },
+            { href: "/orders", label: "My orders" },
+            { href: "/account", label: "Account" },
           ];
 
   return (
-    <header className="sticky top-0 z-40 relative bg-[#0a0a0a] border-b border-[#333333]">
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-6">
-        <Link
-          href={
-            isAdmin
-              ? "/admin"
-              : isApprovedVendor
-                ? "/vendor/dashboard"
-                : "/"
-          }
-          className="flex items-center gap-3 shrink-0"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
-            <img src="/bufer-feast-logo.jpeg" alt="Bufer Feast" className="h-full w-full object-contain" />
-          </span>
-
-          <span className="text-white font-bold tracking-tight">
-            Bufer Feast
-          </span>
+    <header className="sticky top-0 z-40 border-b border-line bg-surface">
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-4 px-4 md:h-[72px] md:px-6">
+        <Link href={brandHref} className="focus-ring shrink-0 rounded-control" aria-label="Bufer Feast home">
+          <Wordmark />
         </Link>
 
-        {isAdmin ? (
-          <nav className="hidden md:flex items-center gap-5 text-sm font-bold">
-            <Link
-              href="/admin"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <BarChart3 size={16} />
-              Admin Dashboard
-            </Link>
+        <nav aria-label="Main" className="hidden items-center gap-5 md:flex">
+          {links.map((link) => {
+            const Icon = "icon" in link ? link.icon : null;
+            return (
+              <Link key={link.href} href={link.href} className={navLink}>
+                {Icon ? <Icon size={16} aria-hidden /> : null}
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
 
-            <Link
-              href="/admin/vendor-applications"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <ClipboardCheck size={16} />
-              Vendors
-            </Link>
-
-            <Link
-              href="/admin/orders"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <ShoppingBag size={16} />
-              Orders
-            </Link>
-
-            <Link
-              href="/admin/security"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <ShieldCheck size={16} />
-              Security
-            </Link>
-
-            <Link
-              href="/kitchens"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <Store size={16} />
-              Marketplace
-            </Link>
-          </nav>
-        ) : isApprovedVendor ? (
-          <nav className="hidden md:flex items-center gap-5 text-sm font-bold">
-            <Link
-              href="/vendor/dashboard"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <BarChart3 size={16} />
-              Dashboard
-            </Link>
-
-            <Link
-              href="/vendor/menus"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <UtensilsCrossed size={16} />
-              Menus
-            </Link>
-
-            <Link
-              href="/vendor/orders"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <ShoppingBag size={16} />
-              Orders
-            </Link>
-
-            <Link
-              href="/vendor/prep-sheet"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <ClipboardList size={16} />
-              Prep Sheet
-            </Link>
-
-            <Link
-              href="/vendor/settings"
-              className="text-[#a0a0a0] hover:text-white flex items-center gap-2"
-            >
-              <Settings size={16} />
-              Settings
-            </Link>
-          </nav>
-        ) : isPendingVendor ? (
-          <nav className="hidden md:flex items-center gap-5 text-sm font-bold">
-            <Link
-              href="/vendor/pending"
-              className="text-yellow-300 hover:text-yellow-200"
-            >
-              Vendor Application Pending
-            </Link>
-
-            <Link
-              href="/"
-              className="text-[#a0a0a0] hover:text-white"
-            >
-              Home
-            </Link>
-          </nav>
-        ) : (
-          <nav className="hidden items-center gap-6 text-sm font-bold md:flex">
-            <Link
-              href="/"
-              className="text-[#a0a0a0] hover:text-white"
-            >
-              Home
-            </Link>
-
-            <Link
-              href="/kitchens"
-              className="text-[#a0a0a0] hover:text-white"
-            >
-              Find Food
-            </Link>
-
-            <Link
-              href="/basket"
-              className="text-[#a0a0a0] hover:text-white"
-            >
-              Basket
-            </Link>
-
-            <Link
-              href="/orders"
-              className="text-[#a0a0a0] hover:text-white"
-            >
-              My Orders
-            </Link>
-
-            <Link
-              href="/account"
-              className="text-[#a0a0a0] hover:text-white"
-            >
-              Account
-            </Link>
-          </nav>
-        )}
+        <div className="flex-1" />
 
         {isLoggedIn && (
           <button
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="hidden items-center gap-2 rounded-xl bg-red-500/10 px-4 py-2 text-sm font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-50 md:flex"
+            className="focus-ring type-body-s-strong hidden h-10 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-fg hover:bg-quiet disabled:opacity-50 md:inline-flex"
           >
-            <LogOut size={16} />
-            {loggingOut ? "Logging out..." : "Logout"}
+            <LogOut size={16} aria-hidden />
+            {loggingOut ? "Signing out..." : "Sign out"}
           </button>
         )}
+
         <button
           type="button"
-          aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
           aria-expanded={mobileOpen}
+          aria-controls="global-mobile-menu"
           onClick={() => setMobileOpen((open) => !open)}
-          className="rounded-xl border border-[#444] p-2 text-white md:hidden"
+          className="focus-ring inline-flex size-11 items-center justify-center rounded-full text-fg hover:bg-quiet md:hidden"
         >
-          {mobileOpen ? <X size={22} /> : <Menu size={22} />}
+          {mobileOpen ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
         </button>
       </div>
 
       {mobileOpen && (
-        <div className="absolute left-4 right-4 top-[4.5rem] rounded-2xl border border-[#333] bg-[#111] p-3 shadow-2xl md:hidden">
-          <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-            {mobileLinks.map(([label, href]) => (
+        <nav
+          id="global-mobile-menu"
+          aria-label="Mobile"
+          className="border-t border-line bg-surface px-2 py-2 md:hidden"
+        >
+          {links.map((link) => {
+            const Icon = "icon" in link ? link.icon : null;
+            return (
               <Link
-                key={href}
-                href={href}
+                key={link.href}
+                href={link.href}
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl px-4 py-3 text-sm font-bold text-[#d0d0d0] hover:bg-[#222] hover:text-white"
+                className={cn(mobileLink, "gap-2")}
               >
-                {label}
+                {Icon ? <Icon size={18} className="text-fg-secondary" aria-hidden /> : null}
+                {link.label}
               </Link>
-            ))}
-            {isLoggedIn && (
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={loggingOut}
-                className="mt-2 flex w-full items-center gap-2 rounded-xl border-t border-[#333] px-4 py-3 text-left text-sm font-bold text-red-400 disabled:opacity-50"
-              >
-                <LogOut size={16} />
-                {loggingOut ? "Logging out..." : "Logout"}
-              </button>
-            )}
-          </nav>
-        </div>
+            );
+          })}
+          {isLoggedIn && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="focus-ring type-body-m-strong mt-1 flex h-12 w-full items-center gap-2 rounded-control px-3 text-danger hover:bg-danger-subtle disabled:opacity-50"
+            >
+              <LogOut size={18} aria-hidden />
+              {loggingOut ? "Signing out..." : "Sign out"}
+            </button>
+          )}
+        </nav>
       )}
     </header>
   );

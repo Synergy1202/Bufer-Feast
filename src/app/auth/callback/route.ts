@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authClient } from "@/lib/server/auth";
 import { adminClient } from "@/lib/server/admin";
+import { NEXT_PATH_COOKIE, safeNextPath } from "@/lib/safe-redirect";
 
 export const runtime = "nodejs";
 
@@ -36,7 +37,30 @@ export async function GET(request: Request) {
     if (statusError) throw new Error(`Could not update account verification status: ${statusError.message}`);
   }
   if (role === "customer" && !(existing?.primary_address || user.user_metadata?.primary_address)) {
-    return NextResponse.redirect(new URL("/account/address", url.origin));
+    return withoutNextCookie(NextResponse.redirect(new URL("/account/address", url.origin)));
   }
-  return NextResponse.redirect(new URL(role === "vendor" ? "/vendor/pending" : "/", url.origin));
+  // Set by the sign-in page so customers return to where they were, such as checkout.
+  const next = safeNextPath(readCookie(request, NEXT_PATH_COOKIE), "/");
+  return withoutNextCookie(
+    NextResponse.redirect(new URL(role === "vendor" ? "/vendor/pending" : next, url.origin)),
+  );
+}
+
+function readCookie(request: Request, name: string) {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const [key, ...value] = part.trim().split("=");
+    if (key === name) {
+      try {
+        return decodeURIComponent(value.join("="));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function withoutNextCookie(response: NextResponse) {
+  response.cookies.set(NEXT_PATH_COOKIE, "", { path: "/", maxAge: 0 });
+  return response;
 }

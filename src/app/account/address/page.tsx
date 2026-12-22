@@ -1,13 +1,45 @@
+﻿import type { Metadata } from "next";
+import { AuthShell } from "@/components/auth-shell";
+import { Button } from "@/components/ds/button";
+import { fieldBoxClasses } from "@/components/ds/text-field";
 import { GoogleAddressInput } from "@/components/google-address-input";
 import { saveCustomerAddress } from "./actions";
 
+export const metadata: Metadata = {
+  title: "Add delivery address",
+};
+
 export default function AddressCompletionPage() {
-  return <main className="min-h-screen bg-slate-50 px-4 py-14">
-    <form action={saveCustomerAddress} className="mx-auto max-w-xl space-y-5 rounded-2xl bg-white p-7 shadow">
-      <h1 className="text-2xl font-bold text-slate-900">Where should we deliver?</h1>
-      <p className="text-sm text-slate-600">Google sign-in doesn't share your delivery address. Please select one before ordering.</p>
-      <GoogleAddressInput name="primary_address" className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900" placeholder="Search for your address" />
-      <button type="submit" className="rounded-lg bg-orange-600 px-6 py-3 font-semibold text-white">Save delivery address</button>
-    </form>
-  </main>;
+  return (
+    <AuthShell
+      title="Add a delivery address"
+      intro="Your Google account doesn't include a delivery address. Add one so we know where to deliver your order."
+    >
+      <form action={saveCustomerAddress} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="primary-address" className="type-body-s-strong text-fg">
+            Delivery address
+          </label>
+          <div className={`${fieldBoxClasses} relative border-line-strong`}>
+            <GoogleAddressInput
+              id="primary-address"
+              name="primary_address"
+              ariaLabel="Delivery address"
+              tone="light"
+              rememberAsDeliveryLocation
+              required
+              placeholder="Search for your address"
+              className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
+            />
+          </div>
+          <p className="type-body-s text-fg-secondary">
+            You can change or add more addresses later from your account.
+          </p>
+        </div>
+        <Button type="submit" className="w-full">
+          Save address
+        </Button>
+      </form>
+    </AuthShell>
+  );
 }

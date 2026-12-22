@@ -1,5 +1,5 @@
 import { authClient, sessionStatus } from "@/lib/server/auth";
-import GlobalNavClient from "./GlobalNavClient";
+import { HeaderSwitch } from "./site-chrome";
 
 export default async function GlobalNav() {
   const status = await sessionStatus();
@@ -26,7 +26,7 @@ export default async function GlobalNav() {
   }
 
   return (
-    <GlobalNavClient
+    <HeaderSwitch
       isLoggedIn={Boolean(status.user)}
       role={role}
       accountStatus={accountStatus}

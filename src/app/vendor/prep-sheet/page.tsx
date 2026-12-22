@@ -1,202 +1,194 @@
+import { Clock, TriangleAlert } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Card } from "@/components/ds/card";
+import { chipClasses } from "@/components/ds/chip";
+import { StatusBadge } from "@/components/ds/status-badge";
+import { servingsLabel } from "@/lib/menu-rules";
 import {
-  CalendarDays,
-  ChefHat,
-  ClipboardList,
-} from "lucide-react";
-import { authClient, requireVendor } from "@/lib/server/auth";
+  deliveryWhen,
+  orderBadge,
+  orderReference,
+  windowLabel,
+} from "@/lib/order-status";
+import { OrderActions } from "../orders/[id]/order-actions";
+import { VendorPage } from "../vendor-page";
+import {
+  ACTIVE_STATUSES,
+  dayLabel,
+  lagosDay,
+  loadVendorOrders,
+} from "../vendor-orders";
+import { PrintButton } from "./print-button";
 
 export const dynamic = "force-dynamic";
 
-type PrepItem = {
-  dish_name: string | null;
-  headcount: number | null;
-};
+export const metadata: Metadata = { title: "Prep list" };
 
-type PrepOrder = {
-  id: string;
-  scheduled_time: string | null;
-  created_at: string | null;
-  status: string | null;
-  order_items: PrepItem[] | null;
-};
+const COOKING = [...ACTIVE_STATUSES, "delivered", "completed"] as string[];
 
-export default async function KitchenPrepSheetPage() {
-  const vendor = await requireVendor();
-  const client = await authClient();
+export default async function PrepListPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ orders }, query] = await Promise.all([
+    loadVendorOrders(),
+    searchParams,
+  ]);
+  const today = lagosDay(new Date()) as string;
 
-  const today = new Date();
-
-  const startOfDay = new Date(today);
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const endOfDay = new Date(today);
-  endOfDay.setHours(23, 59, 59, 999);
-
-  const result = await client
-    .from("orders")
-    .select(
-      `
-        id,
-        scheduled_time,
-        created_at,
-        status,
-        order_items (
-          dish_name,
-          headcount
-        )
-      `,
-    )
-    .eq("vendor_id", vendor.id)
-    .in("status", [
-      "pending",
-      "confirmed",
-      "preparing",
-      "ready",
-      "out_for_delivery",
-    ])
-    .gte("created_at", startOfDay.toISOString())
-    .lte("created_at", endOfDay.toISOString())
-    .order("created_at", {
-      ascending: true,
-    });
-
-  if (result.error) {
-    throw new Error(
-      `Could not load prep sheet: ${result.error.message}`,
-    );
-  }
-
-  const orders =
-    (result.data || []) as unknown as PrepOrder[];
-
-  const totals = new Map<string, number>();
-
-  for (const order of orders) {
-    for (const item of order.order_items || []) {
-      const name = item.dish_name || "Unknown menu item";
-      const quantity = Number(item.headcount || 0);
-
-      totals.set(
-        name,
-        (totals.get(name) || 0) + quantity,
-      );
-    }
-  }
-
-  const prepItems = Array.from(totals.entries()).sort(
-    ([nameA], [nameB]) =>
-      nameA.localeCompare(nameB),
+  // Accepted orders only: the kitchen shouldn't cook for one it hasn't accepted.
+  const accepted = orders.filter((order) => COOKING.includes(order.status));
+  const upcomingDays = [
+    ...new Set(
+      accepted
+        .map((order) => lagosDay(order.scheduled_time))
+        .filter((day): day is string => Boolean(day && day >= today)),
+    ),
+  ].sort();
+  const days = [...new Set([today, ...upcomingDays])].sort().slice(0, 7);
+  const day =
+    typeof query.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.day)
+      ? query.day
+      : today;
+  const dayOrders = accepted.filter(
+    (order) => lagosDay(order.scheduled_time) === day,
   );
-
-  const totalPortions = prepItems.reduce(
-    (sum, [, quantity]) => sum + quantity,
-    0,
+  const toCook = dayOrders.filter((order) =>
+    (ACTIVE_STATUSES as readonly string[]).includes(order.status),
   );
+  const waiting = orders.filter(
+    (order) =>
+      order.status === "pending" && lagosDay(order.scheduled_time) === day,
+  ).length;
+
+  // Dish × order grid for what still needs cooking.
+  const dishes = [
+    ...new Set(
+      toCook.flatMap((order) =>
+        (order.order_items ?? []).map((item) => item.dish_name ?? "Dish"),
+      ),
+    ),
+  ];
+  const servingsOf = (orderIndex: number, dish: string) =>
+    (toCook[orderIndex].order_items ?? [])
+      .filter((item) => (item.dish_name ?? "Dish") === dish)
+      .reduce((sum, item) => sum + Number(item.headcount || 0), 0);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-8">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div>
-          <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900">
-            <ClipboardList className="text-green-600" />
-            Kitchen Prep Sheet
-          </h1>
+    <VendorPage
+      title={`Prep list · ${day === today ? "Today" : dayLabel(day)}`}
+      meta={<PrintButton />}
+    >
+      <nav aria-label="Delivery day" className="flex flex-wrap gap-2 print:hidden">
+        {days.map((option) => (
+          <Link
+            key={option}
+            href={`/vendor/prep-sheet?day=${option}`}
+            aria-current={option === day ? "page" : undefined}
+            className={chipClasses({ selected: option === day, size: "compact" })}
+          >
+            {option === today ? `Today · ${dayLabel(option)}` : dayLabel(option)}
+          </Link>
+        ))}
+      </nav>
 
-          <p className="mt-2 text-gray-500">
-            Aggregated preparation requirements for today.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 text-sm font-bold text-gray-600">
-          <CalendarDays
-            size={18}
-            className="text-green-600"
-          />
-
-          {today.toLocaleDateString("en-NG", {
-            weekday: "long",
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
-        </div>
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <p className="text-sm text-gray-500">
-            Menu items to prepare
-          </p>
-
-          <p className="mt-2 text-4xl font-bold text-gray-900">
-            {prepItems.length}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <p className="text-sm text-gray-500">
-            Total portions
-          </p>
-
-          <p className="mt-2 text-4xl font-bold text-green-600">
-            {totalPortions}
-          </p>
-        </div>
-      </div>
-
-      {prepItems.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-20 text-center">
-          <ChefHat
-            className="mx-auto text-gray-300"
-            size={52}
-          />
-
-          <h2 className="mt-4 text-xl font-bold text-gray-900">
-            Nothing to prepare yet
-          </h2>
-
-          <p className="mt-2 text-gray-500">
-            Active orders for today will appear here.
-          </p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="border-b border-gray-200 px-6 py-5">
-            <h2 className="text-lg font-bold text-gray-900">
-              Today&apos;s Preparation List
-            </h2>
-          </div>
-
-          <div className="divide-y divide-gray-100">
-            {prepItems.map(([dishName, quantity]) => (
-              <div
-                key={dishName}
-                className="flex items-center justify-between gap-4 px-6 py-5"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-lg font-bold text-green-700">
-                    {quantity}
-                  </div>
-
-                  <div>
-                    <p className="font-bold text-gray-900">
-                      {dishName}
-                    </p>
-
-                    <p className="text-sm text-gray-500">
-                      portions to prepare
-                    </p>
-                  </div>
-                </div>
-
-                <span className="text-sm font-bold text-gray-500">
-                  {quantity} portions
-                </span>
-              </div>
-            ))}
-          </div>
+      {waiting > 0 && (
+        <div className="type-body-s flex items-start gap-2 rounded-card bg-warning-subtle p-3.5 text-fg print:hidden">
+          <TriangleAlert size={18} strokeWidth={2} absoluteStrokeWidth aria-hidden className="mt-px shrink-0 text-warning" />
+          <span>
+            {waiting} paid {waiting === 1 ? "order for this day is" : "orders for this day are"}{" "}
+            waiting for you to accept or reject.{" "}
+            <Link href="/vendor/orders?tab=new" className="font-semibold text-fg-action underline">
+              Review
+            </Link>
+          </span>
         </div>
       )}
-    </main>
+
+      <Card className="flex flex-col gap-3 md:p-5">
+        <h2 className="type-heading-s text-fg">
+          What to prepare ({toCook.length} {toCook.length === 1 ? "order" : "orders"})
+        </h2>
+        {toCook.length === 0 ? (
+          <p className="type-body-m text-fg-secondary">
+            Nothing left to cook for this day.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-card border border-line">
+            <table className="w-full text-left">
+              <caption className="sr-only">Servings per dish and order</caption>
+              <thead className="bg-quiet">
+                <tr className="type-body-s text-fg-secondary">
+                  <th scope="col" className="px-4 py-3 font-normal">Dish</th>
+                  <th scope="col" className="px-4 py-3 font-normal">Total</th>
+                  {toCook.map((order) => (
+                    <th key={order.id} scope="col" className="whitespace-nowrap px-4 py-3 font-normal">
+                      {orderReference(order.id)}
+                      {windowLabel(order.delivery_window) ? ` · ${windowLabel(order.delivery_window)}` : ""}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {dishes.map((dish) => {
+                  const perOrder = toCook.map((_, index) => servingsOf(index, dish));
+                  const total = perOrder.reduce((sum, value) => sum + value, 0);
+                  return (
+                    <tr key={dish} className="type-body-s text-fg">
+                      <th scope="row" className="type-body-s-strong px-4 py-3">{dish}</th>
+                      <td className="type-body-s-strong whitespace-nowrap px-4 py-3">{servingsLabel(total)}</td>
+                      {perOrder.map((value, index) => (
+                        <td key={toCook[index].id} className="px-4 py-3">{value || "–"}</td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {dayOrders.length > 0 && (
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {dayOrders.map((order) => {
+            const badge = orderBadge(order.status, "paid");
+            return (
+              <li key={order.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 md:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <Link href={`/vendor/orders/${order.id}`} className="focus-ring type-body-m-strong rounded-sm text-fg hover:underline">
+                    {orderReference(order.id)}
+                  </Link>
+                  <StatusBadge status={badge.status} label={badge.label} />
+                </div>
+                <p className="type-body-s-strong flex items-center gap-2 text-fg">
+                  <Clock size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden />
+                  {deliveryWhen(order.scheduled_time, order.delivery_window)}
+                </p>
+                <p className="type-body-s text-fg-secondary">
+                  {(order.order_items ?? [])
+                    .map((item) => `${item.headcount ?? 0} × ${item.dish_name ?? "Dish"}`)
+                    .join(" · ")}
+                </p>
+                {order.special_instructions && (
+                  <p className="type-body-s text-fg">Note: {order.special_instructions}</p>
+                )}
+                {order.allergies && (
+                  <p className="type-body-s flex items-start gap-1.5 text-warning">
+                    <TriangleAlert size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden className="mt-0.5 shrink-0" />
+                    Allergy: {order.allergies}
+                  </p>
+                )}
+                <div className="print:hidden [&>*]:border-0 [&>*]:p-0 [&>*]:shadow-none md:[&>*]:p-0">
+                  <OrderActions orderId={order.id} status={order.status} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </VendorPage>
   );
 }

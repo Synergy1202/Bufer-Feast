@@ -1,8 +1,10 @@
 ﻿import type { Metadata } from "next";
+import { Poppins } from "next/font/google";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
+import { DemoBanner } from "@/components/demo-banner";
 import GlobalNav from "@/components/GlobalNav";
-import { SiteFooter } from "@/components/site-footer";
+import { FooterSwitch } from "@/components/site-chrome";
 import { CartProvider } from "@/context/cart-context";
 import { FloatingSupportButton } from "@/components/FloatingSupportButton";
 import "./globals.css";
@@ -14,9 +16,17 @@ const dmSans = localFont({
   weight: "100 1000",
 });
 
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-poppins",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: {
-    default: "Bufer Feast â€” Taste the Culture",
+    default: "Bufer Feast — Taste the Culture",
     template: "%s | Bufer Feast",
   },
   icons: {
@@ -56,18 +66,25 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={dmSans.variable}
+      className={`${dmSans.variable} ${poppins.variable}`}
       data-scroll-behavior="smooth"
     >
-      <body className="flex min-h-screen flex-col bg-[#0a0a0a] text-white antialiased">
+      {/* Browser extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes
+          to <body> before React hydrates. This only ignores attribute differences
+          on <body> itself, not on anything inside it. */}
+      <body
+        suppressHydrationWarning
+        className="flex min-h-screen flex-col bg-canvas text-fg antialiased"
+      >
         <CartProvider>
           <a
             href="#main-content"
-            className="sr-only absolute left-4 top-4 z-50 bg-[#FF5500] p-2 text-white focus:not-sr-only"
+            className="focus-ring sr-only absolute left-4 top-4 z-50 rounded-control bg-action p-2 text-fg-inverse focus:not-sr-only"
           >
             Skip to content
           </a>
 
+          <DemoBanner />
           <GlobalNav />
 
           <main
@@ -77,7 +94,7 @@ export default async function RootLayout({
             {children}
           </main>
 
-          {!isPortalRoute && <SiteFooter />}
+          <FooterSwitch hideLegacy={isPortalRoute} />
 
           <FloatingSupportButton />
         </CartProvider>
