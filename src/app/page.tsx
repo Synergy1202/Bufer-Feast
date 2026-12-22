@@ -59,8 +59,8 @@ export default async function HomePage() {
 
   return (
     <div className="bg-canvas text-fg">
-      <section className="page-enter mx-auto grid max-w-[1200px] gap-5 px-4 pt-4 pb-6 md:grid-cols-[1fr_minmax(0,460px)] md:items-center md:gap-16 md:px-6 md:py-16">
-        <div className="flex flex-col gap-1.5 md:gap-4">
+      <section className="page-enter mx-auto grid max-w-[1200px] gap-5 px-4 pt-6 pb-8 sm:gap-6 md:grid-cols-[1fr_minmax(0,460px)] md:items-center md:gap-16 md:px-6 md:py-16">
+        <div className="mx-auto flex w-full max-w-[560px] flex-col gap-2 md:mx-0 md:gap-4">
           <h1 className="type-display-l text-fg md:type-display-xl">
             Bulk food for your office, home or event
           </h1>
@@ -134,7 +134,7 @@ export default async function HomePage() {
                     <KitchenCover
                       cover={kitchen.cover}
                       label={name}
-                      className="h-[170px] rounded-none"
+                      className="h-[132px] rounded-none sm:h-[150px] lg:h-[170px]"
                     />
                     <div className="flex flex-col gap-1 p-4">
                       <h3 className="type-heading-s text-fg">{name}</h3>
