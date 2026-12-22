@@ -126,9 +126,7 @@ export async function registerCustomer(
 ): Promise<RegistrationState> {
   const email = field(formData, "email").toLowerCase();
   const password = field(formData, "password");
-  const firstName = field(formData, "first_name");
-  const lastName = field(formData, "last_name");
-  const fullName = [firstName, lastName].filter(Boolean).join(" ");
+  const fullName = field(formData, "full_name");
   // Same rule as the signup API (src/lib/auth-validation.ts): 0801… or +234…,
   // stored as +234….
   const phoneInput = field(formData, "phone").replace(/[\s()-]/g, "");
@@ -145,7 +143,7 @@ export async function registerCustomer(
   const placeId = field(formData, "primary_address_place_id") || null;
   const marketing = formData.get("marketing_opt_in") === "on" || formData.get("marketing_opt_in") === "true";
 
-  if (!email || !password || !firstName || !lastName || !phone) {
+  if (!email || !password || !fullName || !phone) {
     return { error: "Please complete all required account fields." };
   }
   if (!/^\+234[0-9]{10}$/.test(phone)) {
