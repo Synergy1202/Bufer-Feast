@@ -5,8 +5,8 @@ import { Card } from "@/components/ds/card";
 import { Alert } from "@/components/ds/alert";
 import { authClient, verifiedCustomer } from "@/lib/server/auth";
 import { isDemoMode } from "@/lib/demo/mode";
-import { referralDashboard } from "@/lib/server/marketing";
-import { ReferralView } from "./referral-view";
+import { customerCoupons, referralDashboard } from "@/lib/server/marketing";
+import { RewardsView } from "./rewards-view";
 export const dynamic = "force-dynamic";
 export default async function ReferralsPage() {
   const user = await verifiedCustomer();
@@ -15,17 +15,19 @@ export default async function ReferralsPage() {
   const { data: profile } = await db.from("profiles").select("role,status").eq("id", user.id).maybeSingle();
   if (profile?.role !== "customer") redirect("/account");
   if (profile.status !== "active" || isDemoMode()) return (
-    <CustomerPage title="Refer and earn" back={{href:"/account",label:"My account"}}>
-      <Card><Alert tone="warning" title="Referral rewards unavailable">
-        {isDemoMode() ? "Sign in to your real customer account to access referrals." : "Verify your customer account to unlock your referral link."}
+    <CustomerPage title="Rewards and bonuses" back={{href:"/account",label:"My account"}}>
+      <Card><Alert tone="warning" title="Rewards unavailable">
+        {isDemoMode() ? "Sign in to your real customer account to access referrals." : "Verify your customer account to access your coupons and referral link."}
       </Alert><Link href="/account" className="type-body-m-strong text-fg-action">Back to my account</Link></Card>
     </CustomerPage>
   );
-  let dashboard: Awaited<ReturnType<typeof referralDashboard>>;
-  try { dashboard = await referralDashboard(user.id); }
-  catch (error) {
-    console.error("Referral dashboard failed:", error);
-    return <CustomerPage title="Refer and earn" back={{href:"/account",label:"My account"}}><Alert tone="warning" title="Rewards could not load">Please refresh or try again later.</Alert></CustomerPage>;
-  }
-  return <CustomerPage title="Refer and earn" back={{href:"/account",label:"My account"}}><ReferralView {...dashboard} /></CustomerPage>;
+  const [referrals, coupons] = await Promise.allSettled([referralDashboard(user.id), customerCoupons(user.id)]);
+  if (referrals.status === "rejected") console.error("Referral dashboard failed:", referrals.reason);
+  if (coupons.status === "rejected") console.error("Coupon dashboard failed:", coupons.reason);
+  return <CustomerPage title="Rewards and bonuses" back={{href:"/account",label:"My account"}}>
+    <RewardsView
+      referrals={referrals.status === "fulfilled" ? referrals.value : null}
+      coupons={coupons.status === "fulfilled" ? coupons.value : null}
+    />
+  </CustomerPage>;
 }

@@ -13,7 +13,7 @@ export default async function PromotionsPage() {
     db.from("customer_referral_codes").select("customer_id",{count:"exact",head:true}),
     db.from("customer_referral_rewards").select("referred_user_id",{count:"exact",head:true}).not("earned_at","is",null),
     db.from("customer_referral_rewards").select("referred_user_id",{count:"exact",head:true}).is("earned_at",null),
-    db.from("marketing_coupons").select("code,amount_naira,minimum_food_naira,first_order_only,starts_at,ends_at,active").order("created_at",{ascending:true}),
+    db.from("marketing_coupons").select("code,amount_naira,minimum_food_naira,first_order_only,starts_at,ends_at,active,show_on_rewards").order("created_at",{ascending:true}),
     db.from("welcome_coupon_enrollments").select("slot",{count:"exact",head:true}),
     db.from("orders").select("id",{count:"exact",head:true}).eq("coupon_code","WELCOME").eq("payment_status","paid"),
   ]);
