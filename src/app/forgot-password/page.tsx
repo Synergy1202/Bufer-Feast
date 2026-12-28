@@ -50,8 +50,7 @@ export default function ForgotPasswordPage() {
       {sent ? (
         <Card className="flex flex-col gap-4 p-5">
           <Alert tone="success" title="Reset link sent" role="status">
-            We sent a link to <strong>{email}</strong>. Open it on this same
-            device and browser, before it expires, to set a new password.
+            We sent a link to <strong>{email}</strong>. Open it before it expires to set a new password. If it doesn't open, copy the link into your usual browser.
           </Alert>
           <p className="type-body-s text-fg-secondary">
             Don't see it? Check your spam folder, or try again.

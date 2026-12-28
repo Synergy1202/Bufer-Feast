@@ -23,8 +23,7 @@ function isAuthPage(pathname: string) {
   return (
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
-    pathname.startsWith("/forgot-password") ||
-    pathname.startsWith("/reset-password")
+    pathname.startsWith("/forgot-password")
   );
 }
 
@@ -79,6 +78,39 @@ async function demoProxy(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  // Strip recovery credentials from the URL before the page or any assets load.
+  // GET never consumes the one-time token; only the explicit password form does.
+  if (request.nextUrl.pathname === "/reset-password") {
+    const query = request.nextUrl.searchParams;
+    const hash = query.get("token_hash");
+    const code = query.get("code");
+    const flowId = query.get("sb_flow_id");
+    const valid = (value: string | null) => !!value && /^[-A-Za-z0-9_]{20,256}$/.test(value);
+    if (hash || code) {
+      const target = request.nextUrl.clone();
+      target.search = "";
+      const result = NextResponse.redirect(target, 303);
+      result.headers.set("Cache-Control", "no-store");
+      result.headers.set("Referrer-Policy", "no-referrer");
+      if (valid(hash) && query.get("type") === "recovery") {
+        result.cookies.set("bufer-pending-recovery", JSON.stringify({ kind: "token", value: hash }), {
+          path: "/api/auth/recovery", httpOnly: true, sameSite: "lax",
+          secure: target.protocol === "https:", maxAge: 900,
+        });
+      } else if (valid(code)) {
+        result.cookies.set("bufer-pending-recovery", JSON.stringify({
+          kind: "code", value: code,
+          ...(flowId && /^[-A-Za-z0-9_]{1,128}$/.test(flowId) ? { flowId } : {}),
+        }), {
+          path: "/api/auth/recovery", httpOnly: true, sameSite: "lax",
+          secure: target.protocol === "https:", maxAge: 900,
+        });
+      } else {
+        result.cookies.set("bufer-pending-recovery", "", { path: "/api/auth/recovery", maxAge: 0 });
+      }
+      return result;
+    }
+  }
   if (isDemoMode()) return demoProxy(request);
 
   let response = NextResponse.next({

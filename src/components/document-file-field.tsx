@@ -2,7 +2,7 @@
 
 import { cn } from "cn";
 import { Check, TriangleAlert, Upload } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const DOCUMENT_TYPES =
   ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
@@ -28,14 +28,17 @@ export function FileField({
   id,
   label,
   helper,
+  required = true,
   flagged,
 }: {
   id: string;
   label: string;
   helper?: string;
+  required?: boolean;
   flagged?: { title: string; detail: string };
 }) {
   const [file, setFile] = useState<File | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const tooBig = Boolean(file && file.size > MAX_DOCUMENT_BYTES);
 
   return (
@@ -48,7 +51,8 @@ export function FileField({
           id={id}
           name={id}
           type="file"
-          required
+          ref={inputRef}
+          required={required}
           accept={DOCUMENT_TYPES}
           aria-labelledby={`${id}-label`}
           aria-describedby={helper ? `${id}-help` : undefined}
@@ -104,6 +108,18 @@ export function FileField({
           </span>
         )}
       </label>
+      {!required && file && (
+        <button type="button" className="self-start type-body-s-strong text-fg-action underline" onClick={() => {
+          const input = inputRef.current;
+          if (input) {
+            input.value = "";
+            input.setCustomValidity("");
+          }
+          setFile(null);
+        }}>
+          Remove file
+        </button>
+      )}
       {helper && (
         <p id={`${id}-help`} className="type-body-s text-fg-secondary">
           {helper}

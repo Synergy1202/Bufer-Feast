@@ -5,9 +5,11 @@ import { isDemoMode } from "@/lib/demo/mode";
 export const REFERRAL_REWARD = 2000;
 
 export async function validReferralCode(code: string) {
-  if (!/^[A-Z0-9]{16}$/.test(code) || isDemoMode()) return false;
+  const short = /^[A-Z]{3}[0-9]{4,5}$/.test(code);
+  if ((!short && !/^[A-Z0-9]{16}$/.test(code)) || isDemoMode()) return false;
   const admin = adminClient();
-  const { data, error } = await admin.from("customer_referral_codes").select("customer_id").eq("code", code).maybeSingle();
+  const { data, error } = await admin.from("customer_referral_codes").select("customer_id")
+    .eq(short ? "short_code" : "code", code).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return false;
   const { data: profile, error: profileError } = await admin.from("profiles").select("role,status").eq("id", data.customer_id).maybeSingle();
@@ -17,17 +19,14 @@ export async function validReferralCode(code: string) {
 
 export async function referralDashboard(customerId: string) {
   const db = adminClient();
-  const { error: insertError } = await db.from("customer_referral_codes")
-    .upsert({ customer_id: customerId }, { onConflict: "customer_id", ignoreDuplicates: true });
-  if (insertError) throw new Error(insertError.message);
   const [code, confirmed, pending, history] = await Promise.all([
-    db.from("customer_referral_codes").select("code").eq("customer_id", customerId).single(),
+    db.rpc("ensure_short_referral_code", { p_customer: customerId }),
     db.from("customer_referral_rewards").select("referred_user_id", { count: "exact", head: true }).eq("referrer_id", customerId).not("earned_at", "is", null),
     db.from("customer_referral_rewards").select("referred_user_id", { count: "exact", head: true }).eq("referrer_id", customerId).is("earned_at", null),
     db.from("customer_referral_rewards").select("created_at,earned_at,amount_naira").eq("referrer_id", customerId).order("created_at", { ascending: false }).limit(50),
   ]);
   if (!code.data || code.error || confirmed.error || pending.error || history.error) throw new Error("Could not load referral dashboard.");
-  return { code: String(code.data.code), confirmed: confirmed.count ?? 0, pending: pending.count ?? 0, history: (history.data ?? []) as { created_at: string; earned_at: string | null; amount_naira: number }[] };
+  return { code: String(code.data), confirmed: confirmed.count ?? 0, pending: pending.count ?? 0, history: (history.data ?? []) as { created_at: string; earned_at: string | null; amount_naira: number }[] };
 }
 
 export async function couponAmount(customerId: string, code: string, subtotal: number) {
