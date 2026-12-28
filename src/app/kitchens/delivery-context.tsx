@@ -150,7 +150,7 @@ export function DeliveryContext({
           onSubmit={handleSubmit}
           aria-label="Delivery details"
           className={cn(
-            "flex-col gap-3.5 md:flex md:flex-row md:flex-wrap md:items-end md:gap-3",
+            "flex-col gap-3.5 md:flex md:flex-row md:flex-wrap md:items-start md:gap-3",
             editing ? "flex" : "hidden",
           )}
         >
@@ -161,26 +161,21 @@ export function DeliveryContext({
             >
               Deliver to
             </label>
-            <div className={cn(fieldBoxClasses, "relative border-line-strong")}>
-              <MapPin
-                {...fieldIcon}
-                aria-hidden
-                className="text-fg-secondary"
-              />
-              <GoogleAddressInput
-                id={addressInputId}
-                showMap={false}
-                tone="light"
-                rememberAsDeliveryLocation
-                value={addressText}
-                onChange={setAddressText}
-                onLocationChange={(picked) => {
-                  if (picked) onLocationPicked(picked);
-                }}
-                placeholder="Street, area or landmark"
-                className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
-              />
-            </div>
+            <GoogleAddressInput
+              framed
+              showPinIcon
+              id={addressInputId}
+              showMap={false}
+              tone="light"
+              rememberAsDeliveryLocation
+              value={addressText}
+              onChange={setAddressText}
+              onLocationChange={(picked) => {
+                if (picked) onLocationPicked(picked);
+              }}
+              placeholder="Street, area or landmark"
+              className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
+            />
           </div>
 
           <div className="flex flex-col gap-1.5 md:w-[200px]">
@@ -270,7 +265,7 @@ export function DeliveryContext({
             </div>
           </fieldset>
 
-          <div className="flex gap-3 md:ml-auto">
+          <div className="flex gap-3 md:ml-auto md:mt-6">
             {editing && (
               <Button
                 type="button"
