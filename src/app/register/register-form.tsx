@@ -20,7 +20,7 @@ type RegistrationState = { error?: string };
 
 const ADDRESS_ID = "register-address";
 
-export function RegisterForm({ next }: { next: string }) {
+export function RegisterForm({ next, referralCode = "" }: { next: string; referralCode?: string }) {
   const [state, formAction, pending] = useActionState<
     RegistrationState,
     FormData
@@ -33,6 +33,7 @@ export function RegisterForm({ next }: { next: string }) {
     email: "",
     password: "",
     birthday: "",
+    referral_code: referralCode,
   });
   const [marketing, setMarketing] = useState(false);
   const [address, setAddress] = useState("");
@@ -150,6 +151,8 @@ export function RegisterForm({ next }: { next: string }) {
           helper="For birthday offers"
           {...field("birthday")}
         />
+
+        <TextField label="Referral code (optional)" maxLength={16} autoComplete="off" helper="Joining through a friend? Their code will be filled in automatically." {...field("referral_code")} />
 
         <Checkbox
           name="marketing_opt_in"

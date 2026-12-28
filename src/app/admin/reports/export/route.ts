@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     async () => {
       const { orders, cancelled, people } = await loadReport(period);
       return [
-        ["Order", "Placed (Lagos)", "Delivery (Lagos)", "Window", "Kitchen", "Customer", "Area", "Guests", "Dishes", "Food (NGN)", "Delivery (NGN)", "Status"],
+        ["Order", "Placed (Lagos)", "Delivery (Lagos)", "Window", "Kitchen", "Customer", "Area", "Guests", "Dishes", "Food (NGN)", "Delivery (NGN)", "Coupon discount (NGN)", "Status"],
         ...[...orders, ...cancelled]
           .sort((a, b) => b.created_at.localeCompare(a.created_at))
           .map((order) => [
@@ -32,6 +32,7 @@ export async function GET(request: Request) {
               .join("; "),
             Number(order.total_price ?? 0),
             Number(order.delivery_fee ?? 0),
+            Number(order.coupon_discount ?? 0),
             order.status,
           ]),
       ];

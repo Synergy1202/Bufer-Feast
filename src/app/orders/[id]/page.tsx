@@ -83,7 +83,8 @@ export default async function OrderPage({
   const when = deliveryWhen(order.scheduled_time, order.delivery_window);
   const food = foodTotal(order);
   const deliveryFee = Number(order.delivery_fee || 0);
-  const total = food + deliveryFee;
+  const discount = Number(order.coupon_discount || 0);
+  const total = food + deliveryFee - discount;
   const paidAt = dateTime(order.payment_paid_at);
   const refunded = refundedTotal(refunds);
   const refundedInFull = refunded > 0 && refunded >= total;
@@ -347,6 +348,7 @@ export default async function OrderPage({
         </ul>
         <FeeList className="mt-1 border-line border-t pt-2">
           <FeeRow label="Food" amount={naira.format(food)} />
+           {discount > 0 && <FeeRow label={`Coupon (${order.coupon_code})`} amount={`−${naira.format(discount)}`} />}
           <FeeRow
             label="Delivery"
             amount={deliveryFee > 0 ? naira.format(deliveryFee) : "Not quoted"}

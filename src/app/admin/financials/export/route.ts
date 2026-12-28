@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     async () => {
       const { paid, people, refunds } = await loadPayments(period);
       return [
-        ["Payment reference", "Order", "Paid at (Lagos)", "Channel", "Kitchen", "Customer", "Customer paid (NGN)", "Refunded (NGN)", "Food (NGN)", "Delivery (NGN)", "Commission (NGN)", "Kitchen share (NGN)", "Order status"],
+        ["Payment reference", "Order", "Paid at (Lagos)", "Channel", "Kitchen", "Customer", "Customer paid (NGN)", "Refunded (NGN)", "Coupon discount (NGN)", "Food (NGN)", "Delivery (NGN)", "Commission (NGN)", "Kitchen share (NGN)", "Order status"],
         ...paid.map((order) => {
           const split = paymentSplit(order);
           return [
@@ -28,6 +28,7 @@ export async function GET(request: Request) {
             people.get(order.user_id ?? "")?.name,
             split.collected,
             refundedTotal(refunds.get(order.id)),
+            split.discount,
             split.items,
             split.delivery,
             split.commission,

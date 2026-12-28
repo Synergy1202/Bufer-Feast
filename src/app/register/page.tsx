@@ -12,5 +12,6 @@ export default async function RegisterPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  return <RegisterForm next={safeNextPath(query.next, "")} />;
+  const referralCode = typeof query.ref === "string" ? query.ref.slice(0, 32).toUpperCase() : "";
+  return <RegisterForm next={safeNextPath(query.next, "")} referralCode={referralCode} />;
 }
