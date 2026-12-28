@@ -39,11 +39,13 @@ export default function AccountClient({
   profile,
   addresses,
   signedOut = false,
+  welcomeCoupon = false,
 }: {
   user: { email?: string | null };
   profile: Profile;
   addresses: SavedAddress[];
   signedOut?: boolean;
+  welcomeCoupon?: boolean;
 }) {
   const router = useRouter();
   const [fullName, setFullName] = useState(
@@ -182,6 +184,7 @@ export default function AccountClient({
 
   return (
     <CustomerPage title="Your account" back={{ href: "/", label: "Home" }}>
+      {welcomeCoupon && <Alert tone="success" title="Your ₦5,000 welcome coupon is ready">Use code <strong>WELCOME</strong> at checkout on your first food order of ₦5,001 or more. Delivery is excluded.</Alert>}
       <p className="type-body-m -mt-2 text-fg-secondary">
         Manage your details, saved addresses and sign-in.
       </p>

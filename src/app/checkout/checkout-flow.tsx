@@ -66,7 +66,7 @@ type Address = {
   place_id: string | null;
 };
 
-type Account = { addresses: Address[]; phone: string; name: string };
+type Account = { addresses: Address[]; phone: string; name: string; welcomeCoupon: boolean };
 
 // The windows checkout accepts (see placeOrderAction). They have no set hours
 // or capacity in the backend, so none are shown.
@@ -159,6 +159,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
         addresses: list,
         phone: data.profile?.phone ?? "",
         name: data.profile?.full_name ?? "",
+        welcomeCoupon: data.welcomeCoupon,
       });
       setSelectedId(
         (current) =>
@@ -540,7 +541,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
         </p>
 
         <form action={orderAction}>
-          <Card className="mb-4 flex flex-col gap-2"><label className="type-body-m-strong" htmlFor="checkout-coupon">Coupon code (optional)</label><div className="flex gap-2"><input id="checkout-coupon" name="coupon_code" value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponQuote(null);setCouponMessage("");}} maxLength={32} autoComplete="off" placeholder="Enter code" className="min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 py-2 text-fg" /><Button type="button" variant="secondary" disabled={!couponCode.trim() || checkingCoupon || placing} onClick={applyCoupon}>{checkingCoupon?"Checking…":"Apply"}</Button></div>{couponMessage && <p role="status" className="type-body-s text-fg-secondary">{couponMessage}</p>}{couponDiscount > 0 && <p className="type-body-s-strong">Food after discount: {naira.format(subtotal - couponDiscount)}</p>}</Card>
+          <Card className="mb-4 flex flex-col gap-2"><label className="type-body-m-strong" htmlFor="checkout-coupon">Coupon code (optional)</label>{account.welcomeCoupon && <Alert tone="success" title="You qualify for ₦5,000 off">Enter <strong>WELCOME</strong> below on your first food order of ₦5,001 or more.</Alert>}<div className="flex gap-2"><input id="checkout-coupon" name="coupon_code" value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponQuote(null);setCouponMessage("");}} maxLength={32} autoComplete="off" placeholder="Enter code" className="min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 py-2 text-fg" /><Button type="button" variant="secondary" disabled={!couponCode.trim() || checkingCoupon || placing} onClick={applyCoupon}>{checkingCoupon?"Checking…":"Apply"}</Button></div>{couponMessage && <p role="status" className="type-body-s text-fg-secondary">{couponMessage}</p>}{couponDiscount > 0 && <p className="type-body-s-strong">Food after discount: {naira.format(subtotal - couponDiscount)}</p>}</Card>
           <input
             type="hidden"
             name="cart_items"

@@ -3,7 +3,7 @@
 import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authClient, requireCustomer } from "@/lib/server/auth";
-import { couponAmount } from "@/lib/server/marketing";
+import { availableWelcomeCoupon, couponAmount } from "@/lib/server/marketing";
 import { requestShipbubbleRates, validateShipbubbleAddress } from "@/lib/server/shipbubble";
 import { getKitchenDistances, isCoordinate } from "@/lib/server/kitchen-distance";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
@@ -84,6 +84,7 @@ export async function getCheckoutData() {
 
   return {
     user: customer,
+    welcomeCoupon: await availableWelcomeCoupon(customer.id),
     profile,
     addresses: addresses || [],
     isComplete: Boolean(
