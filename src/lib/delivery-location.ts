@@ -53,3 +53,10 @@ export function saveDeliveryLocation(location: DeliveryLocation) {
   } catch {
   }
 }
+
+export function clearDeliveryLocation() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+  }
+}

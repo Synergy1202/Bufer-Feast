@@ -23,6 +23,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  clearDeliveryLocation,
   readDeliveryLocation,
   readableLocationAddress,
   saveDeliveryLocation,
@@ -54,6 +55,14 @@ type AddressInputProps = {
 const MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
 const LAGOS = { lat: 6.5244, lng: 3.3792 };
 const SAME_SPOT = 0.00005;
+const GPS_ACCEPT_ACCURACY_METRES = 50;
+const GPS_TARGET_ACCURACY_METRES = 25;
+const GPS_WAIT_MS = 18000;
+const NEARBY_ADDRESS_METRES = 100;
+const ADDRESS_TYPES = new Set([
+  "street_address", "premise", "subpremise", "route", "intersection",
+  "establishment", "point_of_interest",
+]);
 
 const TONES = {
   dark: {
@@ -238,6 +247,7 @@ function AddressPicker({
   const [message, setMessage] = useState("");
   const [moving, setMoving] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [accuracy, setAccuracy] = useState<{
     lat: number;
     lng: number;
@@ -307,7 +317,8 @@ function AddressPicker({
       setMessage(next.address ? "" : "Your pin is set. Enter your street, area or landmark.");
       setAccuracy(null);
       if (panMap && map) {
-        map.panTo({ lat: next.latitude, lng: next.longitude });
+        userMovedMap.current = false;
+        map.setCenter({ lat: next.latitude, lng: next.longitude });
         map.setZoom(zoom);
       }
       if (rememberAsDeliveryLocation) saveDeliveryLocation(next);
@@ -323,11 +334,19 @@ function AddressPicker({
         const { results } = await new geocoding.Geocoder().geocode({
           location: { lat, lng },
         });
-        const matches = results.flatMap((result) => {
+        // Reverse geocoding may return a nearby building, or a broad city
+        // result. Accept a street-level match near the actual pin by distance.
+        const nearby = results.flatMap((result) => {
           const address = readableLocationAddress(result.formatted_address);
-          return address ? [{ address, placeId: result.place_id, plusCode: result.types.includes("plus_code") }] : [];
+          if (!address || !result.types.some((type) => ADDRESS_TYPES.has(type))) return [];
+          const point = result.geometry.location;
+          const distance = distanceMetres(lat, lng, point.lat(), point.lng());
+          return distance <= NEARBY_ADDRESS_METRES
+            ? [{ address, placeId: result.place_id, distance }]
+            : [];
         });
-        return matches.find((result) => !result.plusCode) ?? matches[0] ?? null;
+        nearby.sort((a, b) => a.distance - b.distance);
+        return nearby[0] ?? null;
       } catch {
         return null;
       }
@@ -413,62 +432,76 @@ function AddressPicker({
   }
 
   async function locateMe() {
+    if (locating) return;
     const seq = ++geocodeSeq.current;
+    userMovedMap.current = false;
     setResolving(false);
     setOpen(false);
     if (!navigator.geolocation) {
       setMessage("This device can't share its location. Search for your address instead.");
       return;
     }
-    setMessage("Finding your location…");
-    let position: GeolocationPosition;
+    setLocating(true);
+    setMessage("Finding your precise location…");
     try {
-      position = await getBestPosition();
-    } catch (error) {
-      const denied =
-        error instanceof GeolocationPositionError &&
-        error.code === error.PERMISSION_DENIED;
-      setMessage(
-        denied
-          ? "Location access is blocked. Allow it in your browser settings, or search for your address."
-          : "We couldn't get your location. Search for your address instead.",
-      );
-      return;
-    }
+      const position = await getBestPosition();
+      if (seq !== geocodeSeq.current) return;
+      const { latitude, longitude, accuracy: metres } = position.coords;
 
-    const { latitude, longitude, accuracy: metres } = position.coords;
-    if (seq !== geocodeSeq.current) return;
-    const found = await reverseGeocode(latitude, longitude);
-    if (seq !== geocodeSeq.current) return;
-    choose(
-      {
-        address: found?.address ?? "",
-        latitude,
-        longitude,
-        placeId: found?.placeId ?? "",
-      },
-      true,
-      zoomForAccuracy(metres),
-    );
-
-    if (!found) {
-      setMessage(
-        showMap
-          ? "Your pin is set. Enter your street or landmark, or move the pin to try again."
-          : "Your location is set. Enter your street, area or landmark.",
-      );
-    }
-
-    if (metres > 50) {
-      setAccuracy({ lat: latitude, lng: longitude, radius: metres });
-      const range = metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 10) * 10} m`;
-      if (found) {
-        setMessage(
-          showMap
-            ? `Your device could only place you within about ${range} (the orange circle). Drag the map so the pin sits on your building, or search for your street.`
-            : `Your device could only place you within about ${range}. If this isn't your address, type your street instead.`,
-        );
+      // Don't turn a low-accuracy Wi-Fi/network position into a delivery address.
+      if (!Number.isFinite(metres) || metres > GPS_ACCEPT_ACCURACY_METRES) {
+        locationRef.current = null;
+        setLocation(null);
+        setQuery("");
+        setDetails("");
+        detailsRef.current = "";
+        publish(null, "");
+        if (rememberAsDeliveryLocation) clearDeliveryLocation();
+        if (map && showMap) {
+          userMovedMap.current = false;
+          map.setCenter({ lat: latitude, lng: longitude });
+          map.setZoom(zoomForAccuracy(metres));
+          if (Number.isFinite(metres)) setAccuracy({ lat: latitude, lng: longitude, radius: metres });
+        }
+        const range = Number.isFinite(metres)
+          ? metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres)} m`
+          : "an unknown distance";
+        setMessage(showMap
+          ? `Your device location is only accurate to about ${range}. Move or tap the pin on your exact building, or search for your address. We haven't saved this location.`
+          : `Your device location is only accurate to about ${range}. Search for your street or landmark, or try again with precise location enabled on your phone.`);
+        return;
       }
+
+      const found = await reverseGeocode(latitude, longitude);
+      if (seq !== geocodeSeq.current) return;
+      choose(
+        {
+          address: found?.address ?? "",
+          latitude,
+          longitude,
+          placeId: found?.placeId ?? "",
+        },
+        true,
+        zoomForAccuracy(metres),
+      );
+      if (found) {
+        setMessage(showMap
+          ? "Check that the address and pin match your building. Adjust the pin if needed."
+          : "Check that this is your correct address. Search for your street if it isn't.");
+      } else {
+        setMessage(showMap
+          ? "Your pin is set, but Google couldn't find a nearby street address. Enter your street or landmark, or adjust the pin."
+          : "Your location is set, but Google couldn't find a nearby street address. Enter your street or landmark.");
+      }
+    } catch (error) {
+      if (seq !== geocodeSeq.current) return;
+      const denied = typeof error === "object" && error !== null &&
+        "code" in error && error.code === 1;
+      setMessage(denied
+        ? "Location access is blocked. Allow precise location in your device and browser settings, or search for your address."
+        : "We couldn't get a precise location. Enable location services or search for your address instead.");
+    } finally {
+      setLocating(false);
     }
   }
 
@@ -504,8 +537,11 @@ function AddressPicker({
       !current ||
       Math.abs(current.latitude - lat) > SAME_SPOT ||
       Math.abs(current.longitude - lng) > SAME_SPOT;
-    if (!moved || (!current && !userMovedMap.current)) return;
+    // Only deliberate map interactions can turn the map centre into an address.
+    // Programmatic movements or a map zoom must not save an approximate GPS fix.
+    if (!userMovedMap.current) return;
     userMovedMap.current = false;
+    if (!moved && current?.address) return;
     const seq = ++geocodeSeq.current;
     setResolving(true);
     const found = await reverseGeocode(lat, lng);
@@ -528,11 +564,14 @@ function AddressPicker({
     if (!latLng || !map) return;
     ++geocodeSeq.current;
     userMovedMap.current = true;
+    setAccuracy(null);
     map.panTo(latLng);
   }
 
   const listOpen = open && !apiFailed;
-  const pinHint = resolving
+  const pinHint = locating
+    ? "Finding your precise location…"
+    : resolving
     ? "Finding this address…"
     : location
       ? "Drag the map to put the pin on your exact spot"
@@ -709,11 +748,12 @@ function AddressPicker({
 
           <button
             type="button"
+            disabled={locating}
             onClick={() => void locateMe()}
             className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-800"
           >
             <LocateFixed size={16} aria-hidden="true" />
-            Use my current location
+            {locating ? "Finding your location…" : "Use my current location"}
           </button>
 
           {location?.address && (
@@ -769,35 +809,47 @@ function AddressPicker({
   );
 }
 
+function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const rad = Math.PI / 180;
+  const deltaLat = (lat2 - lat1) * rad;
+  const deltaLng = (lng2 - lng1) * rad;
+  const a = Math.sin(deltaLat / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(deltaLng / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
 function getBestPosition(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     let best: GeolocationPosition | null = null;
-    let watchId = 0;
-    const finish = () => {
-      navigator.geolocation.clearWatch(watchId);
+    let watchId: number | undefined;
+    let settled = false;
+    const cleanup = () => {
+      if (watchId !== undefined) navigator.geolocation.clearWatch(watchId);
       window.clearTimeout(timer);
-      if (best) resolve(best);
     };
-    const timer = window.setTimeout(() => {
-      if (best) finish();
-      else {
-        navigator.geolocation.clearWatch(watchId);
-        reject(new Error("Timed out"));
-      }
-    }, 10000);
+    const finish = (error?: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (best) resolve(best);
+      else reject(error ?? new Error("Timed out"));
+    };
+    const timer = window.setTimeout(() => finish(), GPS_WAIT_MS);
     watchId = navigator.geolocation.watchPosition(
       (position) => {
+        if (settled || !Number.isFinite(position.coords.accuracy)) return;
+        // Compare fresh GPS fixes; a cached network approximation isn't enough.
+        if (Date.now() - position.timestamp > 30000) return;
         if (!best || position.coords.accuracy < best.coords.accuracy) best = position;
-        if (position.coords.accuracy <= 30) finish();
+        if (position.coords.accuracy <= GPS_TARGET_ACCURACY_METRES) finish();
       },
       (error) => {
-        if (best) return;
-        navigator.geolocation.clearWatch(watchId);
-        window.clearTimeout(timer);
-        reject(error);
+        if (error.code === 1) finish(error);
+        // Transient unavailability can recover while the watch remains active.
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: GPS_WAIT_MS, maximumAge: 0 },
     );
+    if (settled) cleanup();
   });
 }
 
