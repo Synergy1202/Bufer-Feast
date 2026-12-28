@@ -35,6 +35,7 @@ type Order = {
   payment_channel: string | null;
   total_price: number | null;
   delivery_fee: number | null;
+  coupon_discount?: number | null;
   headcount: number | null;
   scheduled_time: string | null;
   delivery_window: string | null;
@@ -54,7 +55,7 @@ type Order = {
 
 const COLUMNS = `
   id, user_id, vendor_id, status, payment_status, payment_reference,
-  payment_paid_at, payment_channel, total_price, delivery_fee, headcount,
+  payment_paid_at, payment_channel, total_price, delivery_fee, coupon_discount, headcount,
   scheduled_time, delivery_window, delivery_address, event_type, allergies,
   special_instructions, shipbubble_courier_name, shipbubble_tracking_url,
   shipbubble_order_id, delivery_status, created_at, order_items (id, dish_name, headcount, total_price)
@@ -239,6 +240,7 @@ export default async function AdminOrderPage({
                 </Detail>
               ))}
               <Detail label="Delivery">{money(Number(order.delivery_fee ?? 0))}</Detail>
+              {!!order.coupon_discount && <Detail label="Coupon discount">−{money(Number(order.coupon_discount))}</Detail>}
               <Detail label="Total">{money(collected)}</Detail>
               <Detail label="Payment">
                 {paid ? "Paid" : order.payment_status === "pending" ? "Started, not finished" : "Not paid"}

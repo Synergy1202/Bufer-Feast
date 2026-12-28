@@ -3,6 +3,8 @@ import { authRateLimit } from "@/lib/server/auth-rate";
 import { AuthProblem } from "@/lib/server/problems";
 import { apiError, guard, readJson, reply } from "@/lib/server/http";
 import { z } from "zod";
+import { validReferralCode } from "@/lib/server/marketing";
+import { isDemoMode } from "@/lib/demo/mode";
 
 export const runtime = "nodejs";
 
@@ -12,6 +14,7 @@ const customerSchema = z.object({
   full_name: z.string().trim().min(2, "Name is required"),
   email: z.string().email("Invalid email address"),
   phone: z.string().optional(),
+  referral_code: z.string().trim().max(16).optional(),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
@@ -71,6 +74,9 @@ export async function POST(request: Request) {
       };
     } else {
       metadata.phone = parsedData.phone;
+      const referralCode = parsedData.referral_code?.toUpperCase();
+      if (referralCode && !isDemoMode() && !(await validReferralCode(referralCode))) throw new AuthProblem("Invalid referral code.", 400, "AUTH_INVALID_INPUT");
+      if (referralCode) metadata.referral_code = referralCode;
     }
 
     // 3. Create the user in Supabase Auth

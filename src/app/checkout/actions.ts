@@ -3,6 +3,7 @@
 import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authClient, requireCustomer } from "@/lib/server/auth";
+import { couponAmount } from "@/lib/server/marketing";
 import { requestShipbubbleRates, validateShipbubbleAddress } from "@/lib/server/shipbubble";
 import { getKitchenDistances, isCoordinate } from "@/lib/server/kitchen-distance";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
@@ -150,6 +151,16 @@ export async function deleteAddress(id: string) {
 
   revalidatePath("/checkout");
   revalidatePath("/account");
+}
+
+export async function quoteCoupon(rawCode: string, subtotal: number) {
+  try {
+    const customer = await requireCustomer();
+    const discount = await couponAmount(customer.id, rawCode.trim().toUpperCase(), subtotal);
+    return { ok: true as const, discount };
+  } catch (error) {
+    return { ok: false as const, message: error instanceof Error ? error.message : "Coupon unavailable." };
+  }
 }
 
 export async function placeOrderAction(formData: FormData) {
@@ -465,6 +476,9 @@ export async function placeOrderAction(formData: FormData) {
     };
   });
 
+  const couponCode = textValue(formData.get("coupon_code")).toUpperCase();
+  if (couponCode) await couponAmount(customer.id, couponCode, totalPrice);
+
   const admin = adminClient();
 
   const {
@@ -588,6 +602,7 @@ export async function placeOrderAction(formData: FormData) {
       shipbubble_courier_id: String(selectedRate.courier_id),
       shipbubble_courier_name: selectedRate.courier_name,
       shipbubble_rate_amount: Number(selectedRate.total || selectedRate.rate_card_amount || 0),
+      ...(couponCode ? { coupon_code: couponCode } : {}),
     })
     .eq("id", order.id)
     .eq("user_id", customer.id);

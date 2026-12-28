@@ -6,6 +6,7 @@ import { isDemoMode } from "@/lib/demo/mode";
 import { setDemoUser } from "@/lib/demo/session";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { adminClient } from "@/lib/server/admin";
+import { validReferralCode } from "@/lib/server/marketing";
 
 type RegistrationState = { error?: string };
 
@@ -133,6 +134,7 @@ export async function registerCustomer(
   const phone = phoneInput.startsWith("0") ? `+234${phoneInput.slice(1)}` : phoneInput;
   const next = safeNextPath(formData.get("next"), "");
   const birthday = field(formData, "birthday");
+  const referralCode = field(formData, "referral_code").toUpperCase();
   const address = field(formData, "primary_address");
   const latitudeValue = field(formData, "primary_address_latitude");
   const longitudeValue = field(formData, "primary_address_longitude");
@@ -151,6 +153,14 @@ export async function registerCustomer(
   }
   if (!address) return { error: "Please enter your primary delivery address." };
   if (password.length < 8) return { error: "Password must contain at least 8 characters." };
+
+  if (referralCode && !isDemoMode()) {
+    try {
+      if (!(await validReferralCode(referralCode))) return { error: "This referral code is invalid. Check it or leave it blank." };
+    } catch {
+      return { error: "We couldn't check your referral code. Please try again." };
+    }
+  }
 
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -183,6 +193,7 @@ export async function registerCustomer(
           primary_address_longitude: longitude,
           primary_address_place_id: placeId,
           marketing_opt_in: marketing,
+          referral_code: referralCode || undefined,
         },
       },
     });

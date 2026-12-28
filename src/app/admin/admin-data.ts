@@ -32,6 +32,7 @@ export type AdminOrder = {
   payment_channel: string | null;
   total_price: number | null;
   delivery_fee: number | null;
+  coupon_discount?: number | null;
   headcount: number | null;
   scheduled_time: string | null;
   delivery_window: string | null;
@@ -42,7 +43,7 @@ export type AdminOrder = {
 
 const ORDER_COLUMNS = `
   id, user_id, vendor_id, status, payment_status, payment_reference,
-  payment_paid_at, payment_channel, total_price, delivery_fee,
+  payment_paid_at, payment_channel, total_price, delivery_fee, coupon_discount,
   headcount, scheduled_time, delivery_window, delivery_address, created_at,
   order_items (menu_id, dish_name, headcount, total_price)
 `;
@@ -99,8 +100,8 @@ export async function loadPeople(ids: (string | null | undefined)[]) {
 }
 
 /** What the customer was charged: items plus delivery. */
-export function orderTotal(order: Pick<AdminOrder, "total_price" | "delivery_fee">) {
-  return Number(order.total_price ?? 0) + Number(order.delivery_fee ?? 0);
+export function orderTotal(order: Pick<AdminOrder, "total_price" | "delivery_fee" | "coupon_discount">) {
+  return Number(order.total_price ?? 0) + Number(order.delivery_fee ?? 0) - Number(order.coupon_discount ?? 0);
 }
 
 export function isPaid(order: Pick<AdminOrder, "payment_status">) {
@@ -112,13 +113,14 @@ export function isPaid(order: Pick<AdminOrder, "payment_status">) {
  * Feast's account; kitchens are paid by bank transfer, recorded on
  * /admin/payouts. A cancelled order has no commission or kitchen share.
  */
-export function paymentSplit(order: Pick<AdminOrder, "total_price" | "delivery_fee" | "status">) {
+export function paymentSplit(order: Pick<AdminOrder, "total_price" | "delivery_fee" | "coupon_discount" | "status">) {
   const items = Number(order.total_price ?? 0);
   const delivery = Number(order.delivery_fee ?? 0);
   const cancelled = order.status === "cancelled" || order.status === "canceled";
   const commission = cancelled ? 0 : commissionOn(items);
   return {
-    collected: items + delivery,
+    collected: items + delivery - Number(order.coupon_discount ?? 0),
+    discount: Number(order.coupon_discount ?? 0),
     items,
     delivery,
     commission,

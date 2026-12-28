@@ -47,6 +47,7 @@ export default async function AdminFinancialsPage({
       sum.collected += split.collected;
       sum.delivery += split.delivery;
       sum.commission += split.commission;
+      if (!split.cancelled) sum.discounts += split.discount;
       sum.kitchens += split.kitchenShare;
       const refunded = refundedTotal(refunds.get(order.id));
       sum.refunded += refunded;
@@ -57,7 +58,7 @@ export default async function AdminFinancialsPage({
       }
       return sum;
     },
-    { collected: 0, delivery: 0, commission: 0, kitchens: 0, refunded: 0, owedCount: 0, owedAmount: 0 },
+    { collected: 0, delivery: 0, commission: 0, discounts: 0, kitchens: 0, refunded: 0, owedCount: 0, owedAmount: 0 },
   );
 
   const matches = (order: (typeof paid)[number]) =>
@@ -111,7 +112,7 @@ export default async function AdminFinancialsPage({
           value={money(totals.collected)}
           note={`${paid.length} successful ${paid.length === 1 ? "payment" : "payments"}${totals.refunded > 0 ? ` · ${money(totals.refunded)} refunded` : ""}`}
         />
-        <StatCard label="Commission" value={money(totals.commission)} note="At the provisional 10% of food" />
+        <StatCard label="Commission" value={money(totals.commission)} note={`Gross commission, ${money(totals.discounts)} in coupon discounts; after coupons ${money(totals.commission - totals.discounts)}`} />
         <StatCard label="Kitchens' share" value={money(totals.kitchens)} note="Food less commission. Payouts are on the Payouts page" />
         <StatCard label="Delivery fees" value={money(totals.delivery)} note="Collected with each order" />
       </div>
@@ -184,6 +185,7 @@ export default async function AdminFinancialsPage({
                 </td>
                 <td className="type-body-s whitespace-nowrap">
                   {money(split.collected)}
+                  {split.discount > 0 && <span className="type-caption block text-fg-secondary">−{money(split.discount)} coupon</span>}
                   {refunded > 0 && (
                     <span className="type-caption block text-fg-secondary">−{money(refunded)} refunded</span>
                   )}

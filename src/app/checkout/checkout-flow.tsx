@@ -53,6 +53,7 @@ import {
   getCheckoutData,
   type PlaceOrderState,
   placeOrder,
+  quoteCoupon,
   saveAddress,
 } from "./actions";
 
@@ -133,6 +134,10 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
   );
 
   const [step, setStep] = useState<"delivery" | "review">("delivery");
+  const [couponCode, setCouponCode] = useState("");
+  const [couponQuote, setCouponQuote] = useState<{code:string;subtotal:number;discount:number} | null>(null);
+  const [couponMessage, setCouponMessage] = useState("");
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   // Adding an address.
   const [adding, setAdding] = useState(false);
@@ -301,6 +306,18 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
     };
   });
   const subtotal = priced.reduce((sum, item) => sum + item.price, 0);
+  const couponDiscount = couponQuote?.code === couponCode.trim().toUpperCase() && couponQuote.subtotal === subtotal ? couponQuote.discount : 0;
+  async function applyCoupon() {
+    const code = couponCode.trim().toUpperCase();
+    if (!code) return;
+    setCheckingCoupon(true); setCouponMessage(""); setCouponQuote(null);
+    try {
+      const result = await quoteCoupon(code, subtotal);
+      if (result.ok) { setCouponQuote({code,subtotal,discount:result.discount}); setCouponMessage("Coupon checked. Your final discount is confirmed when you place the order."); }
+      else setCouponMessage(result.message);
+    } catch { setCouponMessage("Could not check the coupon. Try again."); }
+    finally { setCheckingCoupon(false); }
+  }
   const servings = lines.reduce((sum, line) => sum + line.headcount, 0);
   const kitchen = details?.kitchens.get(activeVendor);
   const kitchenName = kitchen?.name ?? lines[0]?.vendorName ?? "Kitchen";
@@ -479,6 +496,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
         <Card>
           <FeeList>
             <FeeRow label="Food" amount={naira.format(subtotal)} />
+            {couponDiscount > 0 && <FeeRow label="Coupon discount" amount={`−${naira.format(couponDiscount)}`} />}
             <FeeRow
               type="muted"
               label="Delivery"
@@ -522,6 +540,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
         </p>
 
         <form action={orderAction}>
+          <Card className="mb-4 flex flex-col gap-2"><label className="type-body-m-strong" htmlFor="checkout-coupon">Coupon code (optional)</label><div className="flex gap-2"><input id="checkout-coupon" name="coupon_code" value={couponCode} onChange={e=>{setCouponCode(e.target.value.toUpperCase());setCouponQuote(null);setCouponMessage("");}} maxLength={32} autoComplete="off" placeholder="Enter code" className="min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-3 py-2 text-fg" /><Button type="button" variant="secondary" disabled={!couponCode.trim() || checkingCoupon || placing} onClick={applyCoupon}>{checkingCoupon?"Checking…":"Apply"}</Button></div>{couponMessage && <p role="status" className="type-body-s text-fg-secondary">{couponMessage}</p>}{couponDiscount > 0 && <p className="type-body-s-strong">Food after discount: {naira.format(subtotal - couponDiscount)}</p>}</Card>
           <input
             type="hidden"
             name="cart_items"
@@ -545,7 +564,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
           <ActionBar>
             <Button
               type="submit"
-              disabled={placing || needsCartFix || details === undefined}
+              disabled={placing || needsCartFix || details === undefined || checkingCoupon || (!!couponCode.trim() && !couponDiscount)}
               className="w-full"
             >
               {placing ? "Getting your delivery quote…" : "Continue to payment"}

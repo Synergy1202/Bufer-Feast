@@ -96,7 +96,7 @@ export default async function OrdersPage({
               order.scheduled_time,
               order.delivery_window,
             );
-            const total = foodTotal(order) + Number(order.delivery_fee || 0);
+            const total = foodTotal(order) + Number(order.delivery_fee || 0) - Number(order.coupon_discount || 0);
             return (
               <li key={order.id}>
                 <Link

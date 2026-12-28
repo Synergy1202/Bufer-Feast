@@ -24,6 +24,7 @@ type Order = {
   payment_paid_at: string | null;
   total_price: number | null;
   delivery_fee: number | null;
+  coupon_discount?: number | null;
   scheduled_time: string | null;
   delivery_window: string | null;
   created_at: string;
@@ -45,7 +46,7 @@ export default async function AdminProblemPage({
     client
       .from("orders")
       .select(
-        "id, vendor_id, status, payment_status, payment_paid_at, total_price, delivery_fee, scheduled_time, delivery_window, created_at, order_items (id, dish_name, headcount, total_price)",
+        "id, vendor_id, status, payment_status, payment_paid_at, total_price, delivery_fee, coupon_discount, scheduled_time, delivery_window, created_at, order_items (id, dish_name, headcount, total_price)",
       )
       .eq("id", problem.order_id)
       .maybeSingle(),
@@ -149,6 +150,7 @@ export default async function AdminProblemPage({
                 </Detail>
               ))}
               <Detail label="Delivery fee">{money(Number(order.delivery_fee ?? 0))}</Detail>
+              {!!order.coupon_discount && <Detail label="Coupon discount">−{money(Number(order.coupon_discount))}</Detail>}
               <Detail label="Customer paid">{money(collected)}</Detail>
               {refunded > 0 && <Detail label="Refunded so far">−{money(refunded)}</Detail>}
             </dl>

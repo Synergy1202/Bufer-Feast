@@ -27,6 +27,8 @@ export type CustomerOrder = {
   payment_status: string | null;
   payment_paid_at: string | null;
   delivery_fee: number | null;
+  coupon_code?: string | null;
+  coupon_discount?: number | null;
   shipbubble_tracking_url: string | null;
   created_at: string;
   order_items: OrderItem[] | null;
@@ -41,7 +43,7 @@ export type OrderReview = {
 const ORDER_COLUMNS = `
   id, vendor_id, delivery_address, delivery_window, event_type, scheduled_time,
   allergies, special_instructions, headcount, total_price, status,
-  payment_status, payment_paid_at, delivery_fee, shipbubble_tracking_url,
+  payment_status, payment_paid_at, delivery_fee, coupon_code, coupon_discount, shipbubble_tracking_url,
   created_at,
   order_items (id, menu_id, headcount, total_price, dish_name)
 `;

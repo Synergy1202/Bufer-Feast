@@ -116,7 +116,7 @@ export async function markOrderPaid(reference: string) {
   });
   const { data: order, error: orderError } = await client
     .from("orders")
-    .select("id, total_price, delivery_fee, payment_status, shipbubble_request_token, shipbubble_service_code, shipbubble_courier_id")
+    .select("id, total_price, delivery_fee, coupon_discount, payment_status, shipbubble_request_token, shipbubble_service_code, shipbubble_courier_id")
     .eq("id", orderId)
     .eq("payment_reference", reference)
     .maybeSingle();
@@ -124,7 +124,7 @@ export async function markOrderPaid(reference: string) {
   if (orderError) throw new Error(orderError.message);
   if (!order) return { paid: false, payment };
 
-  const expectedKobo = Math.round((Number(order.total_price) + Number(order.delivery_fee || 0)) * 100);
+  const expectedKobo = Math.round((Number(order.total_price) + Number(order.delivery_fee || 0) - Number(order.coupon_discount || 0)) * 100);
   if (payment.amount !== expectedKobo) {
     throw new Error("Paystack amount does not match the order amount.");
   }

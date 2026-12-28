@@ -53,7 +53,7 @@ export async function saveRefund(
   const admin = adminClient();
   const { data: order, error } = await admin
     .from("orders")
-    .select("id, user_id, total_price, delivery_fee, payment_status, payment_paid_at, created_at")
+    .select("id, user_id, total_price, delivery_fee, coupon_discount, payment_status, payment_paid_at, created_at")
     .eq("id", input.orderId)
     .maybeSingle();
   if (error) throw error;
@@ -71,7 +71,7 @@ export async function saveRefund(
     .select("amount")
     .eq("order_id", input.orderId);
   if (existingError) throw existingError;
-  const collected = Number(order.total_price ?? 0) + Number(order.delivery_fee ?? 0);
+  const collected = Number(order.total_price ?? 0) + Number(order.delivery_fee ?? 0) - Number(order.coupon_discount ?? 0);
   const refunded = (existing ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
   const left = Math.round((collected - refunded) * 100) / 100;
   if (amount > left) {
