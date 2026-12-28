@@ -1,0 +1,7 @@
+<!-- In Supabase: Authentication > Email Templates > Reset password.
+     Site URL must be your Bufer Feast website.
+     The token is verified only when the user submits a new password. -->
+<h2>Reset your Bufer Feast password</h2>
+<p>We received a request to reset your password. Choose a new password using the link below.</p>
+<p><a href="{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a></p>
+<p>If you didn't request this, you can safely ignore this email. The link is for one-time use and expires automatically.</p>

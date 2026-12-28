@@ -8,7 +8,6 @@ import { Alert } from "@/components/ds/alert";
 import { Button, buttonClasses } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { TextField } from "@/components/ds/text-field";
-import { supabase } from "@/lib/supabaseClient";
 
 type Status = "checking" | "ready" | "invalid";
 
@@ -27,30 +26,10 @@ export default function ResetPasswordPage() {
     started.current = true;
 
     async function verifyLink() {
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get("code");
-      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      const hasHashToken = Boolean(
-        hash.get("access_token") || hash.get("refresh_token"),
-      );
-
-      if (!code && !hasHashToken) {
-        setStatus("invalid");
-        return;
-      }
-
       try {
-        if (code) {
-          const { error: exchangeError } =
-            await supabase.auth.exchangeCodeForSession(code);
-          if (exchangeError) throw exchangeError;
-        }
-        const { data, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !data.session) {
-          setStatus("invalid");
-          return;
-        }
-        setStatus("ready");
+        const response = await fetch("/api/auth/recovery", { cache: "no-store" });
+        const data = await response.json();
+        setStatus(response.ok && data.pending ? "ready" : "invalid");
       } catch {
         setStatus("invalid");
       }
@@ -67,17 +46,27 @@ export default function ResetPasswordPage() {
       setError("Passwords do not match.");
       return;
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (password.length < 8 || password.length > 128) {
+      setError("Password must be between 8 and 128 characters.");
       return;
     }
 
     setLoading(true);
     try {
-      const { error: updateError } = await supabase.auth.updateUser({
-        password,
+      const response = await fetch("/api/auth/recovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
       });
-      if (updateError) throw updateError;
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        if (data.invalid) {
+          setError(data.error || "Request a new reset link.");
+          setStatus("invalid");
+          return;
+        }
+        throw new Error(data.error || "We couldn't update your password.");
+      }
       setSuccess(
         "Your password has been updated. Redirecting you to sign in...",
       );
@@ -118,8 +107,7 @@ export default function ResetPasswordPage() {
             title="This reset link can't be used"
             role="alert"
           >
-            It may have expired or already been used. Request a fresh link and
-            open it on the same device and browser where you asked for it.
+            {error || "It may have expired or already been used. Request a fresh reset link."}
           </Alert>
           <Link
             href="/forgot-password"
@@ -147,6 +135,7 @@ export default function ResetPasswordPage() {
               autoComplete="new-password"
               required
               minLength={8}
+              maxLength={128}
               helper="At least 8 characters"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -158,6 +147,7 @@ export default function ResetPasswordPage() {
               autoComplete="new-password"
               required
               minLength={8}
+              maxLength={128}
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
             />

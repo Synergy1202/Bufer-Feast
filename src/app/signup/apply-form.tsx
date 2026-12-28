@@ -278,7 +278,7 @@ export function ApplyForm() {
           <DocumentCard title="CAC certificate (optional)" subtitle="Business name or company registration — you can add this later">
             <TextField label="CAC registration number" name="cac_number" maxLength={40} placeholder="RC or BN number" />
             <div className="md:col-span-2">
-              <FileField id="cac_document" label="CAC certificate (optional)" />
+              <FileField id="cac_document" label="CAC certificate (optional)" required={false} helper="You can skip this upload and continue to bank details." />
             </div>
           </DocumentCard>
           <p className="type-body-s text-fg-secondary">
