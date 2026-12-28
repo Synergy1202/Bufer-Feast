@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Gift, Menu, ShoppingCart, User, X } from "lucide-react";
+import { Menu, ShoppingCart, TicketPercent, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -74,8 +74,8 @@ export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
             )}
           </Link>
           {isLoggedIn && (
-            <Link href="/account/referrals" className={iconButton} aria-label="Refer and earn" title="Refer and earn">
-              <Gift size={22} strokeWidth={2} absoluteStrokeWidth aria-hidden />
+            <Link href="/account/referrals" className={iconButton} aria-label="Rewards and bonuses" title="Rewards and bonuses">
+              <TicketPercent size={22} strokeWidth={2} absoluteStrokeWidth aria-hidden />
             </Link>
           )}
           <Link
@@ -113,7 +113,7 @@ export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
         >
           {[
             ...links,
-            ...(isLoggedIn ? [{ href: "/account/referrals", label: "Refer and earn" }] : []),
+            ...(isLoggedIn ? [{ href: "/account/referrals", label: "Rewards and bonuses" }] : []),
             { href: accountHref, label: isLoggedIn ? "Account" : "Sign in" },
             { href: "/signup", label: "For vendors" },
           ].map((link) => (
