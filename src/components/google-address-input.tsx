@@ -24,6 +24,7 @@ import {
 } from "react";
 import {
   readDeliveryLocation,
+  readableLocationAddress,
   saveDeliveryLocation,
 } from "@/lib/delivery-location";
 
@@ -53,7 +54,6 @@ type AddressInputProps = {
 const MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
 const LAGOS = { lat: 6.5244, lng: 3.3792 };
 const SAME_SPOT = 0.00005;
-const PLUS_CODE = /^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3},?\s*/i;
 
 const TONES = {
   dark: {
@@ -216,6 +216,7 @@ function AddressPicker({
   const detailsId = `${reactId}-details`;
 
   const places = useMapsLibrary("places");
+  const geocoding = useMapsLibrary("geocoding");
   const map = useMap(mapId);
   const apiStatus = useApiLoadingStatus();
   const authFailed = useMapsAuthFailed();
@@ -225,11 +226,11 @@ function AddressPicker({
     apiStatus === APILoadingStatus.AUTH_FAILURE;
 
   const [query, setQuery] = useState(
-    value ?? initialLocation?.address ?? "",
+    readableLocationAddress(value ?? initialLocation?.address ?? ""),
   );
   const [details, setDetails] = useState("");
   const [location, setLocation] = useState<PickedLocation | null>(
-    initialLocation,
+    initialLocation ? { ...initialLocation, address: readableLocationAddress(initialLocation.address) } : null,
   );
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -267,7 +268,7 @@ function AddressPicker({
   const suggestSeq = useRef(0);
   const geocodeSeq = useRef(0);
   const userMovedMap = useRef(false);
-  const locationRef = useRef<PickedLocation | null>(initialLocation);
+  const locationRef = useRef<PickedLocation | null>(location);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -276,7 +277,7 @@ function AddressPicker({
 
   useEffect(() => {
     if (value === undefined || value === lastEmitted.current) return;
-    setQuery(value);
+    setQuery(readableLocationAddress(value));
     setLocation(null);
     locationRef.current = null;
     setDetails("");
@@ -291,7 +292,9 @@ function AddressPicker({
     const full = next ? withDetails(next.address, detailsRef.current) : text;
     lastEmitted.current = full;
     onChangeRef.current?.(full);
-    onLocationChangeRef.current?.(next ? { ...next, address: full } : null);
+    onLocationChangeRef.current?.(
+      next && readableLocationAddress(next.address) ? { ...next, address: full } : null,
+    );
   }, []);
 
   const choose = useCallback(
@@ -301,7 +304,7 @@ function AddressPicker({
       setQuery(next.address);
       setOpen(false);
       setSuggestions([]);
-      setMessage("");
+      setMessage(next.address ? "" : "Your pin is set. Enter your street, area or landmark.");
       setAccuracy(null);
       if (panMap && map) {
         map.panTo({ lat: next.latitude, lng: next.longitude });
@@ -315,35 +318,26 @@ function AddressPicker({
 
   const reverseGeocode = useCallback(
     async (lat: number, lng: number) => {
-      const Geocoder = window.google?.maps?.Geocoder;
-      if (!Geocoder) return null;
+      if (!geocoding) return null;
       try {
-        const { results } = await new Geocoder().geocode({
+        const { results } = await new geocoding.Geocoder().geocode({
           location: { lat, lng },
         });
-        const best =
-          results.find(
-            (result) =>
-              !result.types.includes("plus_code") &&
-              !PLUS_CODE.test(result.formatted_address),
-          ) ??
-          results.find((result) => !result.types.includes("plus_code")) ??
-          results[0];
-        if (!best) return null;
-        const address =
-          best.formatted_address.replace(PLUS_CODE, "").trim() ||
-          best.formatted_address;
-        return { address, placeId: best.place_id };
+        const matches = results.flatMap((result) => {
+          const address = readableLocationAddress(result.formatted_address);
+          return address ? [{ address, placeId: result.place_id, plusCode: result.types.includes("plus_code") }] : [];
+        });
+        return matches.find((result) => !result.plusCode) ?? matches[0] ?? null;
       } catch {
         return null;
       }
     },
-    [],
+    [geocoding],
   );
 
   useEffect(() => {
     const text = query.trim();
-    if (!places || !open || text.length < 3 || text === location?.address) {
+    if (!places || !open || text.length < 3 || (location?.placeId && text === location.address)) {
       setSuggestions([]);
       return;
     }
@@ -390,20 +384,24 @@ function AddressPicker({
   );
 
   async function selectSuggestion(suggestion: Suggestion) {
+    const seq = ++geocodeSeq.current;
+    setResolving(false);
     setOpen(false);
     try {
       const place = suggestion.prediction.toPlace();
       await place.fetchFields({ fields: ["formattedAddress", "location", "id"] });
       sessionToken.current = null;
+      if (seq !== geocodeSeq.current) return;
       if (!place.location) throw new Error("No coordinates");
+      const address =
+        readableLocationAddress(place.formattedAddress ?? "") ||
+        readableLocationAddress([suggestion.main, suggestion.secondary].filter(Boolean).join(", "));
       choose(
         {
-          address:
-            place.formattedAddress ??
-            [suggestion.main, suggestion.secondary].filter(Boolean).join(", "),
+          address,
           latitude: place.location.lat(),
           longitude: place.location.lng(),
-          placeId: place.id,
+          placeId: address ? place.id : "",
         },
         true,
       );
@@ -415,6 +413,8 @@ function AddressPicker({
   }
 
   async function locateMe() {
+    const seq = ++geocodeSeq.current;
+    setResolving(false);
     setOpen(false);
     if (!navigator.geolocation) {
       setMessage("This device can't share its location. Search for your address instead.");
@@ -437,10 +437,12 @@ function AddressPicker({
     }
 
     const { latitude, longitude, accuracy: metres } = position.coords;
+    if (seq !== geocodeSeq.current) return;
     const found = await reverseGeocode(latitude, longitude);
+    if (seq !== geocodeSeq.current) return;
     choose(
       {
-        address: found?.address ?? `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+        address: found?.address ?? "",
         latitude,
         longitude,
         placeId: found?.placeId ?? "",
@@ -452,19 +454,21 @@ function AddressPicker({
     if (!found) {
       setMessage(
         showMap
-          ? "We found your location but couldn't resolve it to a street address. Drag the map pin to your building, or search for your street."
-          : "We found your location but couldn't resolve it to a street address. Search for your street instead.",
+          ? "Your pin is set. Enter your street or landmark, or move the pin to try again."
+          : "Your location is set. Enter your street, area or landmark.",
       );
     }
 
     if (metres > 50) {
       setAccuracy({ lat: latitude, lng: longitude, radius: metres });
       const range = metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 10) * 10} m`;
-      setMessage(
-        showMap
-          ? `Your device could only place you within about ${range} (the orange circle). Drag the map so the pin sits on your building, or search for your street.`
-          : `Your device could only place you within about ${range}. If this isn't your address, type your street instead.`,
-      );
+      if (found) {
+        setMessage(
+          showMap
+            ? `Your device could only place you within about ${range} (the orange circle). Drag the map so the pin sits on your building, or search for your street.`
+            : `Your device could only place you within about ${range}. If this isn't your address, type your street instead.`,
+        );
+      }
     }
   }
 
@@ -509,18 +513,20 @@ function AddressPicker({
     setResolving(false);
     choose(
       {
-        address: found?.address ?? `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+        address: found?.address ?? "",
         latitude: lat,
         longitude: lng,
         placeId: found?.placeId ?? "",
       },
       false,
     );
+    if (!found) setMessage("Your pin is set. Enter your street or landmark, or move the pin to try again.");
   }
 
   function handleMapClick(event: MapMouseEvent) {
     const latLng = event.detail.latLng;
     if (!latLng || !map) return;
+    ++geocodeSeq.current;
     userMovedMap.current = true;
     map.panTo(latLng);
   }
@@ -548,18 +554,32 @@ function AddressPicker({
           value={query}
           onChange={(event) => {
             const text = event.target.value;
+            ++geocodeSeq.current;
+            setResolving(false);
             setQuery(text);
             setOpen(true);
             setMessage("");
             setAccuracy(null);
-            if (locationRef.current) {
+            // Keep an unresolved pin when the customer supplies its address manually.
+            const current = locationRef.current;
+            if (current && !current.placeId) {
+              const next = { ...current, address: text };
+              locationRef.current = next;
+              setLocation(next);
+              publish(next, text);
+            } else {
               locationRef.current = null;
               setLocation(null);
+              publish(null, text);
             }
-            publish(null, text);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
+          onBlur={() => {
+            setOpen(false);
+            if (rememberAsDeliveryLocation && locationRef.current?.address) {
+              saveDeliveryLocation(locationRef.current);
+            }
+          }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           className={className}
@@ -696,7 +716,7 @@ function AddressPicker({
             Use my current location
           </button>
 
-          {location && (
+          {location?.address && (
             <div className="space-y-1.5">
               <label
                 htmlFor={detailsId}
@@ -726,7 +746,7 @@ function AddressPicker({
         </div>
       )}
 
-      <HiddenFields name={name} address={submittedAddress} location={location} />
+      <HiddenFields name={name} address={submittedAddress} location={location?.address ? location : null} />
 
       {apiFailed && (
         <p role="status" className={`text-xs ${theme.note}`}>
@@ -791,5 +811,5 @@ function zoomForAccuracy(metres: number) {
 
 function withDetails(address: string, details: string) {
   const extra = details.trim();
-  return extra ? `${extra}, ${address}` : address;
+  return extra && address ? `${extra}, ${address}` : address;
 }
