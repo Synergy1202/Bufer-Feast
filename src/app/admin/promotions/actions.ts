@@ -14,6 +14,7 @@ export async function saveCoupon(_prev:CouponState, form:FormData):Promise<Coupo
   const minimum = Number(form.get("minimum") || 0);
   const firstOrder = form.get("first_order") === "on";
   const active = form.get("active") === "on";
+  const showOnRewards = form.get("show_on_rewards") === "on";
   const editing = form.get("editing") === "yes";
   function date(name:string) {
     const value = String(form.get(name) || "");
@@ -35,16 +36,18 @@ export async function saveCoupon(_prev:CouponState, form:FormData):Promise<Coupo
       const { data: campaign, error: lookupError } = await db.from("marketing_coupons").select("starts_at").eq("code","WELCOME").single();
       if (lookupError || !campaign) throw new Error("WELCOME campaign could not be loaded.");
       if (ends && campaign.starts_at && Date.parse(ends) <= Date.parse(campaign.starts_at)) throw new Error("The end must be after the campaign launch.");
-      const { error } = await db.from("marketing_coupons").update({active,ends_at:ends}).eq("code","WELCOME");
+      const { error } = await db.from("marketing_coupons").update({active,ends_at:ends,show_on_rewards:true}).eq("code","WELCOME");
       if (error) throw new Error(error.message);
       revalidatePath("/admin/promotions");
       revalidatePath("/register");
+      revalidatePath("/account/referrals");
       return {ok:true,message:"WELCOME campaign saved."};
     }
-    const row = {code, amount_naira:amount, minimum_food_naira:minimum, first_order_only:firstOrder, starts_at:starts, ends_at:ends, active};
+    const row = {code, amount_naira:amount, minimum_food_naira:minimum, first_order_only:firstOrder, starts_at:starts, ends_at:ends, active, show_on_rewards:showOnRewards};
     const result = editing ? await db.from("marketing_coupons").update(row).eq("code", code).select("code").single() : await db.from("marketing_coupons").insert(row).select("code").single();
     if (result.error) throw new Error(result.error.code === "23505" ? "That coupon code already exists." : result.error.message);
     revalidatePath("/admin/promotions");
+    revalidatePath("/account/referrals");
     return {ok:true,message:"Coupon saved."};
   } catch(error) { return {ok:false,message:error instanceof Error ? error.message : "Coupon could not be saved."}; }
 }

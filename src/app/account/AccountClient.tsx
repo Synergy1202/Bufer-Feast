@@ -422,7 +422,7 @@ export default function AccountClient({
         <h2 className="type-heading-s text-fg">Quick actions</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <Link href="/account/referrals" className="focus-ring flex items-center gap-3 rounded-card border border-line bg-quiet p-4 hover:border-line-strong hover:bg-surface">
-            <span><span className="type-body-m-strong block text-fg">Refer and earn</span><span className="type-body-s text-fg-secondary">Earn ₦2,000 for each verified friend</span></span>
+            <span><span className="type-body-m-strong block text-fg">Rewards and bonuses</span><span className="type-body-s text-fg-secondary">Coupons and referral earnings</span></span>
           </Link>
           <Link
             href="/orders"
