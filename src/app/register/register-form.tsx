@@ -1,14 +1,12 @@
 "use client";
 
-import { cn } from "cn";
-import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { Alert } from "@/components/ds/alert";
 import { Button } from "@/components/ds/button";
 import { Checkbox } from "@/components/ds/checkbox";
-import { fieldBoxClasses, TextField } from "@/components/ds/text-field";
+import { TextField } from "@/components/ds/text-field";
 import {
   GoogleAddressInput,
   type PickedLocation,
@@ -120,30 +118,23 @@ export function RegisterForm({ next, referralCode = "", welcomeSlots = 0 }: { ne
           <label htmlFor={ADDRESS_ID} className="type-body-s-strong text-fg">
             Delivery address
           </label>
-          <div className={cn(fieldBoxClasses, "relative border-line-strong")}>
-            <MapPin
-              size={18}
-              strokeWidth={2}
-              absoluteStrokeWidth
-              aria-hidden
-              className="shrink-0 text-fg-secondary"
+          {savedLocation !== undefined && (
+            <GoogleAddressInput
+              framed
+              showPinIcon
+              id={ADDRESS_ID}
+              name="primary_address"
+              showMap={false}
+              tone="light"
+              rememberAsDeliveryLocation
+              required
+              initialLocation={savedLocation}
+              value={address}
+              onChange={setAddress}
+              placeholder="Street, area or landmark"
+              className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
             />
-            {savedLocation !== undefined && (
-              <GoogleAddressInput
-                id={ADDRESS_ID}
-                name="primary_address"
-                showMap={false}
-                tone="light"
-                rememberAsDeliveryLocation
-                required
-                initialLocation={savedLocation}
-                value={address}
-                onChange={setAddress}
-                placeholder="Street, area or landmark"
-                className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
-              />
-            )}
-          </div>
+          )}
           <p className="type-body-s text-fg-secondary">
             Your usual address. You can add others later.
           </p>

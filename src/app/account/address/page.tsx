@@ -1,7 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ds/button";
-import { fieldBoxClasses } from "@/components/ds/text-field";
 import { GoogleAddressInput } from "@/components/google-address-input";
 import { saveCustomerAddress } from "./actions";
 
@@ -20,18 +19,17 @@ export default function AddressCompletionPage() {
           <label htmlFor="primary-address" className="type-body-s-strong text-fg">
             Delivery address
           </label>
-          <div className={`${fieldBoxClasses} relative border-line-strong`}>
-            <GoogleAddressInput
-              id="primary-address"
-              name="primary_address"
-              ariaLabel="Delivery address"
-              tone="light"
-              rememberAsDeliveryLocation
-              required
-              placeholder="Search for your address"
-              className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
-            />
-          </div>
+          <GoogleAddressInput
+            framed
+            id="primary-address"
+            name="primary_address"
+            ariaLabel="Delivery address"
+            tone="light"
+            rememberAsDeliveryLocation
+            required
+            placeholder="Search for your address"
+            className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
+          />
           <p className="type-body-s text-fg-secondary">
             You can change or add more addresses later from your account.
           </p>

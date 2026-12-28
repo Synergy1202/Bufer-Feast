@@ -1,6 +1,5 @@
 ﻿"use client";
 
-import { cn } from "cn";
 import {
   CheckCircle2,
   LogOut,
@@ -16,7 +15,7 @@ import { useState, useTransition } from "react";
 import { Alert } from "@/components/ds/alert";
 import { Button, buttonClasses } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
-import { fieldBoxClasses, TextField } from "@/components/ds/text-field";
+import { TextField } from "@/components/ds/text-field";
 import { CustomerPage } from "@/components/customer-page";
 import {
   GoogleAddressInput,
@@ -378,22 +377,21 @@ export default function AccountClient({
                 <label htmlFor="account-address" className="type-body-s-strong text-fg">
                   Delivery address
                 </label>
-                <div className={cn(fieldBoxClasses, "relative border-line-strong")}> 
-                  <MapPin size={18} className="shrink-0 text-fg-secondary" aria-hidden />
-                  <GoogleAddressInput
-                    id="account-address"
-                    ariaLabel="Delivery address"
-                    value={addressValue}
-                    onChange={setAddressValue}
-                    onLocationChange={setLocation}
-                    placeholder="Search for your delivery address"
-                    showMap={false}
-                    tone="light"
-                    rememberAsDeliveryLocation
-                    required
-                    className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
-                  />
-                </div>
+                <GoogleAddressInput
+                  framed
+                  showPinIcon
+                  id="account-address"
+                  ariaLabel="Delivery address"
+                  value={addressValue}
+                  onChange={setAddressValue}
+                  onLocationChange={setLocation}
+                  placeholder="Search for your delivery address"
+                  showMap={false}
+                  tone="light"
+                  rememberAsDeliveryLocation
+                  required
+                  className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
+                />
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="m" disabled={savingAddress || signedOut}>

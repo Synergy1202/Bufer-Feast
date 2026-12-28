@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, MapPin } from "lucide-react";
+import { Calendar } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ds/button";
@@ -56,19 +56,18 @@ export function HomeDeliveryForm() {
         <label htmlFor="home-address" className="type-body-s-strong text-fg">
           Delivery address or area
         </label>
-        <div className={`${fieldBoxClasses} relative border-line-strong`}>
-          <MapPin {...iconProps} aria-hidden className="text-fg-secondary" />
-          <GoogleAddressInput
-            id="home-address"
-            showMap={false}
-            tone="light"
-            rememberAsDeliveryLocation
-            value={address}
-            onChange={setAddress}
-            placeholder="Street, area or landmark"
-            className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
-          />
-        </div>
+        <GoogleAddressInput
+          framed
+          showPinIcon
+          id="home-address"
+          showMap={false}
+          tone="light"
+          rememberAsDeliveryLocation
+          value={address}
+          onChange={setAddress}
+          placeholder="Street, area or landmark"
+          className="type-body-m h-full w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-tertiary"
+        />
         <p className="type-body-s text-fg-secondary">
           We check the exact pin at checkout.
         </p>

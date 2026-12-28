@@ -14,6 +14,7 @@ import {
 import { LocateFixed, MapPin } from "lucide-react";
 import {
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -22,6 +23,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { fieldBoxClasses } from "@/components/ds/text-field";
 import {
   clearDeliveryLocation,
   readDeliveryLocation,
@@ -45,6 +47,8 @@ type AddressInputProps = {
   ariaLabel?: string;
   placeholder?: string;
   className?: string;
+  framed?: boolean;
+  showPinIcon?: boolean;
   required?: boolean;
   showMap?: boolean;
   tone?: "dark" | "light";
@@ -69,7 +73,7 @@ const TONES = {
     panel: "border-[#333333] bg-[#111111] text-white",
     active: "bg-[#222222]",
     muted: "text-[#a0a0a0]",
-    note: "text-[#FF8A4C]",
+    notice: "border-orange-900 bg-[#2b1c14] text-orange-100",
     chip: "bg-[#111111]/90 text-white",
     label: "text-white",
   },
@@ -77,7 +81,7 @@ const TONES = {
     panel: "border-slate-200 bg-white text-slate-900",
     active: "bg-slate-100",
     muted: "text-slate-500",
-    note: "text-orange-700",
+    notice: "border-orange-200 bg-orange-50 text-orange-950",
     chip: "bg-white/95 text-slate-800",
     label: "text-slate-900",
   },
@@ -161,6 +165,41 @@ function HiddenFields({
   );
 }
 
+function AddressFieldFrame({
+  framed,
+  showPinIcon,
+  children,
+}: {
+  framed?: boolean;
+  showPinIcon?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={framed ? `${fieldBoxClasses} border-line-strong min-w-0` : "min-w-0"}>
+      {showPinIcon && (
+        <MapPin size={18} strokeWidth={2} absoluteStrokeWidth aria-hidden="true" className="shrink-0 text-fg-secondary" />
+      )}
+      {children}
+    </div>
+  );
+}
+
+function AddressNotice({
+  id,
+  tone,
+  children,
+}: {
+  id: string;
+  tone: "light" | "dark";
+  children: ReactNode;
+}) {
+  return (
+    <p id={id} role="status" className={`w-full min-w-0 rounded-lg border px-3 py-2 text-sm leading-5 [overflow-wrap:anywhere] ${TONES[tone].notice}`}>
+      {children}
+    </p>
+  );
+}
+
 function ManualAddressInput({
   value,
   onChange,
@@ -169,36 +208,38 @@ function ManualAddressInput({
   ariaLabel,
   placeholder = "Search for an address",
   className = "",
+  framed = false,
+  showPinIcon = false,
   required,
-  showMap = true,
   tone = "dark",
 }: AddressInputProps) {
+  const statusId = useId();
   const [address, setAddress] = useState(value ?? "");
   useEffect(() => {
     if (value !== undefined) setAddress(value);
   }, [value]);
   return (
-    <div className={showMap ? "space-y-3" : "w-full"}>
-      <input
-        id={id}
-        aria-label={ariaLabel}
-        value={address}
-        onChange={(event) => {
-          setAddress(event.target.value);
-          onChange?.(event.target.value);
-        }}
-        placeholder={placeholder}
-        className={className}
-        required={required ?? Boolean(name)}
-        autoComplete="street-address"
-      />
+    <div className="flex w-full min-w-0 flex-col gap-2">
+      <AddressFieldFrame framed={framed} showPinIcon={showPinIcon}>
+        <input
+          id={id}
+          aria-describedby={statusId}
+          aria-label={ariaLabel}
+          value={address}
+          onChange={(event) => {
+            setAddress(event.target.value);
+            onChange?.(event.target.value);
+          }}
+          placeholder={placeholder}
+          className={className}
+          required={required ?? Boolean(name)}
+          autoComplete="street-address"
+        />
+      </AddressFieldFrame>
       <HiddenFields name={name} address={address} location={null} />
-      {showMap && (
-        <p role="status" className={`text-xs ${TONES[tone].note}`}>
-          The map is unavailable until a Google Maps key is configured. You
-          can type the address instead.
-        </p>
-      )}
+      <AddressNotice id={statusId} tone={tone}>
+        Google Maps is unavailable. You can still type your address.
+      </AddressNotice>
     </div>
   );
 }
@@ -212,6 +253,8 @@ function AddressPicker({
   ariaLabel,
   placeholder = "Search for an address",
   className = "",
+  framed = false,
+  showPinIcon = false,
   required,
   showMap = true,
   tone = "dark",
@@ -223,6 +266,7 @@ function AddressPicker({
   const listId = `${reactId}-suggestions`;
   const mapId = `address-map-${reactId}`;
   const detailsId = `${reactId}-details`;
+  const statusId = `${reactId}-status`;
 
   const places = useMapsLibrary("places");
   const geocoding = useMapsLibrary("geocoding");
@@ -467,8 +511,8 @@ function AddressPicker({
           ? metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres)} m`
           : "an unknown distance";
         setMessage(showMap
-          ? `Your device location is only accurate to about ${range}. Move or tap the pin on your exact building, or search for your address. We haven't saved this location.`
-          : `Your device location is only accurate to about ${range}. Search for your street or landmark, or try again with precise location enabled on your phone.`);
+          ? `Approximate location (within ${range}). Move the pin to your building or search for your address. Not saved yet.`
+          : `Approximate location (within ${range}). Search for your street or landmark, or enable precise location and try again.`);
         return;
       }
 
@@ -569,6 +613,9 @@ function AddressPicker({
   }
 
   const listOpen = open && !apiFailed;
+  const statusMessage = apiFailed
+    ? "Google Maps couldn't load. You can still type your address."
+    : !listOpen ? message : "";
   const pinHint = locating
     ? "Finding your precise location…"
     : resolving
@@ -578,53 +625,56 @@ function AddressPicker({
       : "Search above, or drag the map to your location";
 
   return (
-    <div className={showMap ? "space-y-3" : "w-full"}>
-      <div className={showMap ? "relative" : undefined}>
-        <input
-          id={id}
-          role="combobox"
-          aria-label={ariaLabel}
-          aria-expanded={listOpen}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={
-            listOpen && active >= 0 ? `${listId}-${active}` : undefined
-          }
-          value={query}
-          onChange={(event) => {
-            const text = event.target.value;
-            ++geocodeSeq.current;
-            setResolving(false);
-            setQuery(text);
-            setOpen(true);
-            setMessage("");
-            setAccuracy(null);
-            // Keep an unresolved pin when the customer supplies its address manually.
-            const current = locationRef.current;
-            if (current && !current.placeId) {
-              const next = { ...current, address: text };
-              locationRef.current = next;
-              setLocation(next);
-              publish(next, text);
-            } else {
-              locationRef.current = null;
-              setLocation(null);
-              publish(null, text);
+    <div className="flex w-full min-w-0 flex-col gap-2">
+      <div className="relative min-w-0">
+        <AddressFieldFrame framed={framed} showPinIcon={showPinIcon}>
+          <input
+            id={id}
+            role="combobox"
+            aria-label={ariaLabel}
+            aria-describedby={statusMessage ? statusId : undefined}
+            aria-expanded={listOpen}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              listOpen && active >= 0 ? `${listId}-${active}` : undefined
             }
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => {
-            setOpen(false);
-            if (rememberAsDeliveryLocation && locationRef.current?.address) {
-              saveDeliveryLocation(locationRef.current);
-            }
-          }}
-          onKeyDown={onKeyDown}
-          placeholder={placeholder}
-          className={className}
-          required={required ?? Boolean(name)}
-          autoComplete="off"
-        />
+            value={query}
+            onChange={(event) => {
+              const text = event.target.value;
+              ++geocodeSeq.current;
+              setResolving(false);
+              setQuery(text);
+              setOpen(true);
+              setMessage("");
+              setAccuracy(null);
+              // Keep an unresolved pin when the customer supplies its address manually.
+              const current = locationRef.current;
+              if (current && !current.placeId) {
+                const next = { ...current, address: text };
+                locationRef.current = next;
+                setLocation(next);
+                publish(next, text);
+              } else {
+                locationRef.current = null;
+                setLocation(null);
+                publish(null, text);
+              }
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => {
+              setOpen(false);
+              if (rememberAsDeliveryLocation && locationRef.current?.address) {
+                saveDeliveryLocation(locationRef.current);
+              }
+            }}
+            onKeyDown={onKeyDown}
+            placeholder={placeholder}
+            className={className}
+            required={required ?? Boolean(name)}
+            autoComplete="off"
+          />
+        </AddressFieldFrame>
         {listOpen && (
           <div
             id={listId}
@@ -660,11 +710,11 @@ function AddressPicker({
                       aria-hidden="true"
                     />
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold">
+                      <span className="block whitespace-normal break-words font-semibold leading-5">
                         {option.main}
                       </span>
                       {option.secondary && (
-                        <span className={`block truncate text-xs ${theme.muted}`}>
+                        <span className={`block whitespace-normal break-words text-[13px] leading-5 ${theme.muted}`}>
                           {option.secondary}
                         </span>
                       )}
@@ -683,6 +733,10 @@ function AddressPicker({
           </div>
         )}
       </div>
+
+      {statusMessage && (
+        <AddressNotice id={statusId} tone={tone}>{statusMessage}</AddressNotice>
+      )}
 
       {showMap && (
         <div className={apiFailed ? "hidden" : "space-y-3"}>
@@ -765,20 +819,22 @@ function AddressPicker({
                 Flat / house number &amp; landmark{" "}
                 <span className={`font-normal ${theme.muted}`}>(optional)</span>
               </label>
-              <input
-                id={detailsId}
-                aria-describedby={`${detailsId}-hint`}
-                value={details}
-                onChange={(event) => {
-                  setDetails(event.target.value);
-                  detailsRef.current = event.target.value;
-                  publish(locationRef.current, query);
-                }}
-                placeholder="e.g. Flat 3, blue gate, opposite the church"
-                className={className}
-                autoComplete="off"
-              />
-              <p id={`${detailsId}-hint`} className={`text-xs ${theme.muted}`}>
+              <AddressFieldFrame framed={framed}>
+                <input
+                  id={detailsId}
+                  aria-describedby={`${detailsId}-hint`}
+                  value={details}
+                  onChange={(event) => {
+                    setDetails(event.target.value);
+                    detailsRef.current = event.target.value;
+                    publish(locationRef.current, query);
+                  }}
+                  placeholder="e.g. Flat 3, blue gate, opposite the church"
+                  className={className}
+                  autoComplete="off"
+                />
+              </AddressFieldFrame>
+              <p id={`${detailsId}-hint`} className={`text-sm leading-5 ${theme.muted}`}>
                 Added to the address above so the rider can find your door.
               </p>
             </div>
@@ -787,24 +843,6 @@ function AddressPicker({
       )}
 
       <HiddenFields name={name} address={submittedAddress} location={location?.address ? location : null} />
-
-      {apiFailed && (
-        <p role="status" className={`text-xs ${theme.note}`}>
-          Google Maps couldn't load. You can still type the address.
-        </p>
-      )}
-      {message && !apiFailed && (
-        <p
-          role="status"
-          className={
-            showMap
-              ? `text-xs ${theme.note}`
-              : `absolute left-0 right-0 top-full mt-2 text-left text-xs ${theme.note}`
-          }
-        >
-          {!listOpen || showMap ? message : ""}
-        </p>
-      )}
     </div>
   );
 }
