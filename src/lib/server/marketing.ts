@@ -37,3 +37,30 @@ export async function couponAmount(customerId: string, code: string, subtotal: n
   if (error) throw new Error(error.message);
   return Number(data);
 }
+
+export async function remainingWelcomeSlots() {
+  if (isDemoMode()) return 0;
+  try {
+    const db = adminClient();
+    const [campaign, slots] = await Promise.all([
+      db.from("marketing_coupons").select("active,starts_at,ends_at").eq("code","WELCOME").maybeSingle(),
+      db.from("welcome_coupon_enrollments").select("slot",{count:"exact",head:true}),
+    ]);
+    const now = Date.now();
+    if (campaign.error || slots.error || !campaign.data?.active || !campaign.data.starts_at ||
+        Date.parse(campaign.data.starts_at)>now ||
+        (campaign.data.ends_at && Date.parse(campaign.data.ends_at)<=now)) return 0;
+    return Math.max(0,20-(slots.count ?? 0));
+  } catch {
+    return 0;
+  }
+}
+
+export async function availableWelcomeCoupon(customerId: string): Promise<boolean> {
+  try {
+    // The same database rule that checkout uses verifies enrollment and first-order eligibility.
+    return (await couponAmount(customerId,"WELCOME",5001)) === 5000;
+  } catch {
+    return false;
+  }
+}

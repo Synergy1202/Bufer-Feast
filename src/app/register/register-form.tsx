@@ -20,7 +20,7 @@ type RegistrationState = { error?: string };
 
 const ADDRESS_ID = "register-address";
 
-export function RegisterForm({ next, referralCode = "" }: { next: string; referralCode?: string }) {
+export function RegisterForm({ next, referralCode = "", welcomeSlots = 0 }: { next: string; referralCode?: string; welcomeSlots?: number }) {
   const [state, formAction, pending] = useActionState<
     RegistrationState,
     FormData
@@ -68,6 +68,11 @@ export function RegisterForm({ next, referralCode = "" }: { next: string; referr
           : "Create an account to order from Lagos kitchens and track your deliveries."
       }
     >
+      {welcomeSlots > 0 && (
+        <Alert tone="success" title="Get ₦5,000 off your first order">
+          For the first 20 new customers. {welcomeSlots} {welcomeSlots === 1 ? "spot" : "spots"} left when this page loaded. Register and verify your account to use WELCOME on food orders of ₦5,001 or more. Delivery is excluded.
+        </Alert>
+      )}
       {state.error && (
         <Alert tone="danger" title="Couldn't create your account" role="alert">
           {state.error}

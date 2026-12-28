@@ -30,6 +30,17 @@ export async function saveCoupon(_prev:CouponState, form:FormData):Promise<Coupo
     const ends = date("ends");
     if (starts && ends && ends <= starts) throw new Error("The end must be after the start.");
     const db = adminClient();
+    if (code === "WELCOME") {
+      if (!editing) throw new Error("WELCOME already exists as the fixed launch coupon.");
+      const { data: campaign, error: lookupError } = await db.from("marketing_coupons").select("starts_at").eq("code","WELCOME").single();
+      if (lookupError || !campaign) throw new Error("WELCOME campaign could not be loaded.");
+      if (ends && campaign.starts_at && Date.parse(ends) <= Date.parse(campaign.starts_at)) throw new Error("The end must be after the campaign launch.");
+      const { error } = await db.from("marketing_coupons").update({active,ends_at:ends}).eq("code","WELCOME");
+      if (error) throw new Error(error.message);
+      revalidatePath("/admin/promotions");
+      revalidatePath("/register");
+      return {ok:true,message:"WELCOME campaign saved."};
+    }
     const row = {code, amount_naira:amount, minimum_food_naira:minimum, first_order_only:firstOrder, starts_at:starts, ends_at:ends, active};
     const result = editing ? await db.from("marketing_coupons").update(row).eq("code", code).select("code").single() : await db.from("marketing_coupons").insert(row).select("code").single();
     if (result.error) throw new Error(result.error.code === "23505" ? "That coupon code already exists." : result.error.message);
