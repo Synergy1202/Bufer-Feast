@@ -262,10 +262,6 @@ export async function registerVendor(formData: FormData) {
       label: "ID proof number",
       value: idProofNumber,
     },
-    {
-      label: "CAC registration number",
-      value: cacNumber,
-    },
   ];
 
   const missingFields = requiredFields
@@ -274,10 +270,6 @@ export async function registerVendor(formData: FormData) {
 
   if (!idDocument) {
     missingFields.push("Identity document");
-  }
-
-  if (!cacDocument) {
-    missingFields.push("CAC document");
   }
 
   if (missingFields.length > 0) {
@@ -298,12 +290,6 @@ export async function registerVendor(formData: FormData) {
   if (!idDocument) {
     throw new Error(
       "Please upload your identity document.",
-    );
-  }
-
-  if (!cacDocument) {
-    throw new Error(
-      "Please upload your CAC certificate.",
     );
   }
 
@@ -342,7 +328,7 @@ export async function registerVendor(formData: FormData) {
   }
 
   validateFile(idDocument, "Identity document");
-  validateFile(cacDocument, "CAC document");
+  if (cacDocument) validateFile(cacDocument, "CAC document");
 
   const supabase = getSupabasePublicClient();
 
@@ -385,8 +371,9 @@ export async function registerVendor(formData: FormData) {
   const idPath =
     `${userId}/identity-${timestamp}.${getFileExtension(idDocument)}`;
 
-  const cacPath =
-    `${userId}/cac-${timestamp}.${getFileExtension(cacDocument)}`;
+  const cacPath = cacDocument
+    ? `${userId}/cac-${timestamp}.${getFileExtension(cacDocument)}`
+    : null;
 
   try {
     const idUpload = await admin.storage
@@ -402,17 +389,19 @@ export async function registerVendor(formData: FormData) {
       );
     }
 
-    const cacUpload = await admin.storage
-      .from("vendor-documents")
-      .upload(cacPath, cacDocument, {
-        contentType: cacDocument.type,
-        upsert: false,
-      });
+    if (cacDocument && cacPath) {
+      const cacUpload = await admin.storage
+        .from("vendor-documents")
+        .upload(cacPath, cacDocument, {
+          contentType: cacDocument.type,
+          upsert: false,
+        });
 
-    if (cacUpload.error) {
-      throw new Error(
-        `CAC document upload failed: ${cacUpload.error.message}`,
-      );
+      if (cacUpload.error) {
+        throw new Error(
+          `CAC document upload failed: ${cacUpload.error.message}`,
+        );
+      }
     }
 
     const now = new Date().toISOString();
@@ -440,7 +429,7 @@ export async function registerVendor(formData: FormData) {
           id_proof_number: idProofNumber,
           id_document_url: idPath,
 
-          cac_number: cacNumber,
+          cac_number: cacNumber || null,
           cac_document_url: cacPath,
 
           bank_name: bankName || null,
@@ -515,7 +504,7 @@ export async function registerVendor(formData: FormData) {
   } catch (error) {
     await admin.storage
       .from("vendor-documents")
-      .remove([idPath, cacPath]);
+      .remove([idPath, ...(cacPath ? [cacPath] : [])]);
 
     await admin
       .from("profiles")

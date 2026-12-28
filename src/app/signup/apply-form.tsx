@@ -275,10 +275,10 @@ export function ApplyForm() {
               <FileField id="id_document" label="Photo or scan of your ID" helper="Make sure every corner and all the text are clear." />
             </div>
           </DocumentCard>
-          <DocumentCard title="CAC certificate (required)" subtitle="Business name or company registration">
-            <TextField label="CAC registration number" name="cac_number" required maxLength={40} placeholder="RC or BN number" />
+          <DocumentCard title="CAC certificate (optional)" subtitle="Business name or company registration — you can add this later">
+            <TextField label="CAC registration number" name="cac_number" maxLength={40} placeholder="RC or BN number" />
             <div className="md:col-span-2">
-              <FileField id="cac_document" label="CAC certificate" />
+              <FileField id="cac_document" label="CAC certificate (optional)" />
             </div>
           </DocumentCard>
           <p className="type-body-s text-fg-secondary">

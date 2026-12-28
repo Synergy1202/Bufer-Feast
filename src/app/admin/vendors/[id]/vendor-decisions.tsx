@@ -18,14 +18,16 @@ import { chipClasses } from "@/components/ds/chip";
 import { type DecisionState, decideVendor } from "../actions";
 import { keepTyping } from "../../keep-typing";
 
-type Intent = "approve" | "reject" | "changes" | "suspend";
+type Intent = "approve" | "reject" | "changes" | "suspend" | "reinstate";
 
 const CHECKS = [
   "ID is readable and matches the owner's name",
-  "CAC certificate matches the business",
-  "Bank account name matches the business or owner",
+  "CAC certificate matches the business (if provided)",
+  "Bank account name matches the business or owner (if provided)",
   "Kitchen location looks right",
+  "Phone number and business details look genuine",
 ] as const;
+const MIN_CHECKS = 3;
 
 export function VendorDecisions({
   userId,
@@ -35,8 +37,8 @@ export function VendorDecisions({
 }: {
   userId: string;
   name: string;
-  /** pending: can be decided. waiting: changes requested. approved: can be suspended. */
-  stage: "pending" | "waiting" | "approved" | "closed";
+  /** pending: can be decided. waiting: changes requested. approved: can be suspended. suspended: can be reinstated. closed: no decisions left. */
+  stage: "pending" | "waiting" | "approved" | "suspended" | "closed";
   changeOptions: { value: string; label: string }[];
 }) {
   const [state, action, pending] = useActionState<DecisionState, FormData>(
@@ -45,7 +47,7 @@ export function VendorDecisions({
   );
   const [open, setOpen] = useState<Intent | null>(null);
   const [checked, setChecked] = useState<boolean[]>(() => CHECKS.map(() => false));
-  const allChecked = checked.every(Boolean);
+  const canApprove = checked.filter(Boolean).length >= MIN_CHECKS;
 
   // Close the dialog once the server accepts the decision.
   useEffect(() => {
@@ -82,14 +84,14 @@ export function VendorDecisions({
               />
             ))}
             <p className="type-caption mt-1 text-fg-secondary">
-              Ticks aren't saved. Tick every check to approve.
+              Ticks aren't saved. Tick at least {MIN_CHECKS} of {CHECKS.length} checks to approve.
             </p>
           </fieldset>
 
           <div className="flex flex-col gap-2">
             <Button
               size="m"
-              disabled={!allChecked || pending}
+              disabled={!canApprove || pending}
               onClick={() => setOpen("approve")}
             >
               Approve
@@ -134,6 +136,22 @@ export function VendorDecisions({
             onClick={() => setOpen("suspend")}
           >
             Suspend vendor
+          </Button>
+        </>
+      )}
+
+      {stage === "suspended" && (
+        <>
+          <p className="type-body-s text-fg-secondary">
+            This vendor is suspended and closed to new orders. Reinstate them to
+            let them open the kitchen again.
+          </p>
+          <Button
+            size="m"
+            disabled={pending}
+            onClick={() => setOpen("reinstate")}
+          >
+            Undo suspension
           </Button>
         </>
       )}
@@ -208,6 +226,24 @@ export function VendorDecisions({
           label="Reason"
           helper="Saved with the suspension and shown to the vendor"
           placeholder="Explain why the vendor is being suspended."
+        />
+      </DecisionDialog>
+
+      <DecisionDialog
+        {...dialogProps}
+        intent="reinstate"
+        title={`Undo suspension for ${name}?`}
+        submitLabel="Reinstate vendor"
+        error={open === "reinstate" ? state : null}
+      >
+        <p>
+          The vendor returns to verified status and can open their kitchen to new
+          orders again.
+        </p>
+        <Comment
+          label="Reason"
+          helper="Saved in the action history"
+          placeholder="Explain why the suspension is being lifted."
         />
       </DecisionDialog>
     </Card>

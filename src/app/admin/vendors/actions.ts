@@ -205,6 +205,79 @@ export async function suspendVendor(
   refreshAdminPages();
 }
 
+export async function reinstateVendor(
+  userId: string,
+  reason: string,
+): Promise<void> {
+  const adminUser = await requireAdmin();
+  const note = cleanReason(reason);
+  const application = await getApplication(userId);
+  const admin = adminClient();
+
+  const { data: profile, error: profileLookupError } = await admin
+    .from("profiles")
+    .select("status")
+    .eq("id", userId)
+    .eq("role", "vendor")
+    .maybeSingle();
+
+  if (profileLookupError) {
+    throw new Error(`Could not load vendor profile: ${profileLookupError.message}`);
+  }
+  if (profile?.status !== "suspended") {
+    throw new Error("Only suspended vendors can be reinstated.");
+  }
+
+  const { error: profileError } = await admin
+    .from("profiles")
+    .update({
+      status: "active",
+      is_open: false,
+      suspension_reason: null,
+    })
+    .eq("id", userId)
+    .eq("role", "vendor");
+
+  if (profileError) {
+    throw new Error(`Could not reinstate vendor: ${profileError.message}`);
+  }
+
+  const { error: applicationError } = await admin
+    .from("fernami_vendor_applications")
+    .update({
+      suspension_reason: null,
+      admin_notes: note,
+      reviewed_at: new Date().toISOString(),
+      reviewed_by: adminUser.id,
+    })
+    .eq("user_id", userId);
+
+  if (applicationError) {
+    throw new Error(`Could not save suspension undo: ${applicationError.message}`);
+  }
+
+  try {
+    await recordAdminAudit({
+      adminUserId: adminUser.id,
+      action: "vendor_reinstated",
+      targetUserId: userId,
+      targetApplicationUserId: userId,
+      notes: note,
+    });
+  } catch (auditError) {
+    if (application.status !== "approved") throw auditError;
+    await recordAdminAudit({
+      adminUserId: adminUser.id,
+      action: "vendor_approved",
+      targetUserId: userId,
+      targetApplicationUserId: userId,
+      notes: `Suspension lifted. ${note}`,
+    });
+  }
+
+  refreshAdminPages();
+}
+
 /**
  * Asks a pending applicant to send part of their application again, instead
  * of rejecting it. The application stays pending; the vendor sees the note
@@ -259,6 +332,7 @@ const DONE: Record<string, string> = {
   reject: "Application rejected. The vendor can see your reason.",
   changes: "Request sent. The vendor sees your comment and can upload new files.",
   suspend: "Vendor suspended and closed to new orders.",
+  reinstate: "Suspension undone. The vendor can open their kitchen again.",
 };
 
 /** Form wrapper for the decision buttons on /admin/vendors/[id]. */
@@ -282,6 +356,9 @@ export async function decideVendor(
         break;
       case "suspend":
         await suspendVendor(userId, note);
+        break;
+      case "reinstate":
+        await reinstateVendor(userId, note);
         break;
       default:
         return { ok: false, message: "Unknown action." };

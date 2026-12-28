@@ -34,6 +34,7 @@ const AUDIT_LABELS: Record<string, string> = {
   vendor_approved: "Approved the application",
   vendor_rejected: "Rejected the application",
   vendor_suspended: "Suspended the vendor",
+  vendor_reinstated: "Reinstated the vendor",
   vendor_changes_requested: "Asked for changes",
   vendor_document_viewed: "Opened a document",
 };
@@ -90,9 +91,11 @@ export default async function AdminVendorPage({
     ? openRequest
       ? "waiting"
       : "pending"
-    : badge.status === "Verified"
-      ? "approved"
-      : "closed";
+    : badge.status === "Suspended"
+      ? "suspended"
+      : badge.status === "Verified"
+        ? "approved"
+        : "closed";
 
   const owner = application.full_legal_name || application.full_name;
   const accountMatch = nameMatch(application.account_name, [owner, application.business_name]);

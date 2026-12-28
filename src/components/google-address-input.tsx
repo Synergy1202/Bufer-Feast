@@ -216,7 +216,6 @@ function AddressPicker({
   const detailsId = `${reactId}-details`;
 
   const places = useMapsLibrary("places");
-  const geocoding = useMapsLibrary("geocoding");
   const map = useMap(mapId);
   const apiStatus = useApiLoadingStatus();
   const authFailed = useMapsAuthFailed();
@@ -316,9 +315,10 @@ function AddressPicker({
 
   const reverseGeocode = useCallback(
     async (lat: number, lng: number) => {
-      if (!geocoding) return null;
+      const Geocoder = window.google?.maps?.Geocoder;
+      if (!Geocoder) return null;
       try {
-        const { results } = await new geocoding.Geocoder().geocode({
+        const { results } = await new Geocoder().geocode({
           location: { lat, lng },
         });
         const best =
@@ -338,7 +338,7 @@ function AddressPicker({
         return null;
       }
     },
-    [geocoding],
+    [],
   );
 
   useEffect(() => {
@@ -448,6 +448,14 @@ function AddressPicker({
       true,
       zoomForAccuracy(metres),
     );
+
+    if (!found) {
+      setMessage(
+        showMap
+          ? "We found your location but couldn't resolve it to a street address. Drag the map pin to your building, or search for your street."
+          : "We found your location but couldn't resolve it to a street address. Search for your street instead.",
+      );
+    }
 
     if (metres > 50) {
       setAccuracy({ lat: latitude, lng: longitude, radius: metres });
