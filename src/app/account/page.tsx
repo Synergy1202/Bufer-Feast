@@ -9,11 +9,9 @@ export default async function AccountPage() {
   const supabase = await authClient();
 
   const [
-    { data: userResult },
     { data: profile },
     { data: addresses, error: addressesError },
   ] = await Promise.all([
-    supabase.auth.getUser(),
     supabase
       .from("profiles")
       .select("full_name, phone")
@@ -30,23 +28,11 @@ export default async function AccountPage() {
     console.error("Failed to load saved addresses:", addressesError.message);
   }
 
-  const user = userResult.user;
-  const welcomeCoupon = user ? await availableWelcomeCoupon(customer.id) : false;
-  if (!user) {
-    return (
-      <AccountClient
-        user={{ email: customer.email }}
-        profile={profile}
-        addresses={addresses || []}
-        signedOut
-      />
-    );
-  }
-
+  const welcomeCoupon = await availableWelcomeCoupon(customer.id).catch(() => false);
   return (
     <AccountClient
       welcomeCoupon={welcomeCoupon}
-      user={{ email: user.email || customer.email }}
+      user={{ email: customer.email }}
       profile={profile}
       addresses={addresses || []}
     />

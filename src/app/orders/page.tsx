@@ -91,7 +91,7 @@ export default async function OrdersPage({
       ) : (
         <ul className="flex flex-col gap-3">
           {orders.map(({ order, kitchenName }) => {
-            const badge = orderBadge(order.status, order.payment_status);
+            const badge = orderBadge(order.status, order.payment_status, order.delivery_provider === "pickup");
             const when = deliveryWhen(
               order.scheduled_time,
               order.delivery_window,
@@ -118,7 +118,7 @@ export default async function OrdersPage({
                           absoluteStrokeWidth
                           aria-hidden
                         />
-                        {when}
+                        {order.delivery_provider === "pickup" ? "Pickup · " : ""}{when}
                       </span>
                     )}
                     <span className="type-body-s text-fg-secondary">

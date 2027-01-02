@@ -27,6 +27,7 @@ import {
   naira,
   servingsLabel,
 } from "@/lib/menu-rules";
+import { takingOrdersNow } from "@/lib/kitchen-schedule";
 import { stickyActionBarRef } from "@/lib/sticky-action-bar";
 import { type BasketKitchen, type BasketMenu, basketDetails } from "./actions";
 
@@ -286,10 +287,10 @@ function KitchenGroup({
 
   const subtotal = lines.reduce((sum, line) => sum + line.totalPrice, 0);
   const issues = lines.map((line) =>
-    lineIssue(line, details?.menus.get(line.menu_id), details, clock),
+    lineIssue(line, details?.menus.get(line.menu_id), details, null),
   );
   const issueCount = issues.filter(Boolean).length;
-  const closed = Boolean(details && kitchen && !kitchen.isOpen);
+  const closed = Boolean(details && kitchen && (!kitchen.isOpen || (clock && !takingOrdersNow(kitchen.isOpen, kitchen.openingHours))));
   const missingKitchen = Boolean(details && !kitchen);
   const blocked = closed || missingKitchen || issueCount > 0;
   const noteId = `note-${vendorId}`;

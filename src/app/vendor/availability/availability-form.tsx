@@ -131,13 +131,12 @@ export function AvailabilityForm({
           )}
         </p>
         <p className="type-caption text-fg-secondary">
-          Hours are for information only. Customers pick their own delivery
-          date, so turn off “Taking orders” for days you can't cook.
+          Customers can place immediate or future orders only when you are taking orders and your kitchen is within these hours. Requested order times must also fit your weekly schedule.
         </p>
       </Card>
 
       <div className="lg:col-span-2">
-        <Button type="submit" disabled={pending || closesTooEarly}>
+        <Button type="submit" disabled={pending || closesTooEarly || !hours}>
           {pending ? "Saving…" : "Save availability"}
         </Button>
       </div>

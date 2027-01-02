@@ -30,13 +30,13 @@ import { Button, buttonClasses } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { Chip } from "@/components/ds/chip";
 import { FeeList, FeeRow } from "@/components/ds/fee-row";
-import { SlotOption } from "@/components/ds/slot-option";
 import { fieldBoxClasses } from "@/components/ds/text-field";
 import {
   GoogleAddressInput,
   type PickedLocation,
 } from "@/components/google-address-input";
 import { useCart } from "@/context/cart-context";
+import { orderScheduleError, takingOrdersNow, windowForTime } from "@/lib/kitchen-schedule";
 import { lagosToday, shortDate } from "@/lib/delivery-plan";
 import {
   MAX_NOTE_LENGTH,
@@ -76,7 +76,6 @@ const WINDOWS = [
   { value: "evening", label: "Evening", meta: "Dinner" },
 ] as const;
 
-type DeliveryWindow = (typeof WINDOWS)[number]["value"];
 
 const OCCASIONS = [
   { value: "home", label: "Home" },
@@ -117,7 +116,7 @@ function windowLabel(value: string) {
   return WINDOWS.find((option) => option.value === value)?.label ?? value;
 }
 
-export function CheckoutFlow({ vendorId }: { vendorId: string }) {
+export function CheckoutFlow({ vendorId, initialDate = "" }: { vendorId: string; initialDate?: string }) {
   const { items, ready } = useCart();
 
   const kitchenIds = useMemo(
@@ -134,6 +133,8 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
   );
 
   const [step, setStep] = useState<"delivery" | "review">("delivery");
+  const [method, setMethod] = useState<"delivery" | "pickup">("delivery");
+  const pickup = method === "pickup";
   const [couponCode, setCouponCode] = useState("");
   const [couponQuote, setCouponQuote] = useState<{code:string;subtotal:number;discount:number} | null>(null);
   const [couponMessage, setCouponMessage] = useState("");
@@ -192,7 +193,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
   } | null>(null);
 
   useEffect(() => {
-    if (!selectedId || !selectedHasPin || !activeVendor) return;
+    if (pickup || !selectedId || !selectedHasPin || !activeVendor) return;
     let cancelled = false;
     checkDeliveryArea(selectedId, activeVendor)
       .then((result) => {
@@ -202,7 +203,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, selectedHasPin, activeVendor]);
+  }, [selectedId, selectedHasPin, activeVendor, pickup]);
 
   const currentArea = area?.addressId === selectedId ? area : null;
   const tooFar = currentArea?.delivers === false;
@@ -249,10 +250,9 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
 
   // When and what for.
   const [today, setToday] = useState("");
-  const [date, setDate] = useState("");
-  const [deliveryWindow, setDeliveryWindow] = useState<DeliveryWindow | "">("");
-  const [exactTimeOpen, setExactTimeOpen] = useState(false);
+  const [date, setDate] = useState(initialDate);
   const [exactTime, setExactTime] = useState("");
+  const deliveryWindow = windowForTime(exactTime);
   const [occasion, setOccasion] = useState<Occasion>("home");
 
   // Notes for the kitchen. Instructions start from what was written in the cart.
@@ -303,7 +303,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
     return {
       line,
       price: menu ? menu.price_per_serving * line.headcount : line.totalPrice,
-      issue: lineIssue(line, menu, details, clock),
+      issue: lineIssue(line, menu, details, date && today && date > today ? null : clock),
     };
   });
   const subtotal = priced.reduce((sum, item) => sum + item.price, 0);
@@ -322,7 +322,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
   const servings = lines.reduce((sum, line) => sum + line.headcount, 0);
   const kitchen = details?.kitchens.get(activeVendor);
   const kitchenName = kitchen?.name ?? lines[0]?.vendorName ?? "Kitchen";
-  const kitchenClosed = kitchen ? !kitchen.isOpen : Boolean(details);
+  const kitchenClosed = kitchen ? !takingOrdersNow(kitchen.isOpen, kitchen.openingHours) : Boolean(details);
   const needsCartFix =
     kitchenClosed || priced.some((item) => item.issue !== null);
 
@@ -333,15 +333,18 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
 
   function goToReview() {
     const found: typeof problems = {};
-    if (!selected)
+    if (!pickup && !selected)
       found.address = "Choose where to deliver, or add an address.";
-    else if (tooFar)
+    else if (!pickup && tooFar)
       found.address =
         "This kitchen doesn't deliver to this address. Choose another address.";
-    if (!date) found.date = "Choose a delivery date.";
-    else if (today && date < today)
-      found.date = "Choose today or a later date.";
-    if (!deliveryWindow) found.window = "Choose a delivery window.";
+    if (!date) found.date = "Choose an order date.";
+    else if (today && date < today) found.date = "Choose today or a later date.";
+    if (!deliveryWindow) found.window = "Choose a preferred time.";
+    else if (!found.date) {
+      const problem = orderScheduleError(date, exactTime, kitchen?.openingHours);
+      if (problem) found.window = problem;
+    }
     setProblems(found);
     const first = Object.keys(found)[0];
     if (first) {
@@ -355,9 +358,8 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
     window.scrollTo({ top: 0 });
   }
 
-  // Stored as Lagos time. Without an exact time the order still needs the
-  // date, so it is sent as midday on that day.
-  const scheduledTime = date ? `${date}T${exactTime || "12:00"}:00+01:00` : "";
+  // Store the exact requested time in Lagos time.
+  const scheduledTime = date && exactTime ? `${date}T${exactTime}:00+01:00` : "";
 
   if (!ready || account === undefined) {
     return (
@@ -419,7 +421,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
     return (
       <Page
         title="Review and pay"
-        back={{ onClick: () => setStep("delivery"), label: "Delivery" }}
+        back={{ onClick: () => setStep("delivery"), label: "Order details" }}
       >
         {orderState.error && (
           <Alert
@@ -433,7 +435,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
 
         <Card className="flex flex-col gap-2.5">
           <SummaryRow icon={<MapPin {...icon} aria-hidden />}>
-            {selected?.label} · {selected?.address}
+            {pickup ? "Collect from " + kitchenName + " (address shown after payment)" : `${selected?.label} · ${selected?.address}`}
           </SummaryRow>
           <SummaryRow icon={<Calendar {...icon} aria-hidden />}>
             {date && shortDate(date)} · {windowLabel(deliveryWindow)}
@@ -444,7 +446,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
             {OCCASIONS.find((option) => option.value === occasion)?.label}
           </SummaryRow>
           <SummaryRow icon={<Phone {...icon} aria-hidden />}>
-            The rider will call {account.phone}
+            {pickup ? "Contact: " : "The rider will call "}{account.phone}
           </SummaryRow>
         </Card>
 
@@ -500,14 +502,12 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
             {couponDiscount > 0 && <FeeRow label="Coupon discount" amount={`−${naira.format(couponDiscount)}`} />}
             <FeeRow
               type="muted"
-              label="Delivery"
-              amount="Quoted on the next step"
+              label={pickup ? "Pickup" : "Delivery"}
+              amount={pickup ? "Free" : "Quoted on the next step"}
             />
           </FeeList>
           <p className="type-body-s mt-2 border-line border-t pt-3 text-fg-secondary">
-            When you continue, our courier partner prices the delivery to your
-            address. You'll see the full amount, food plus delivery, before you
-            pay.
+            {pickup ? "No courier charge. Collect your order once the kitchen marks it ready. The collection address will be shown after payment." : "When you continue, our courier partner prices delivery to your address before you pay."}
           </p>
         </Card>
 
@@ -552,7 +552,8 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
             name="delivery_address"
             value={selected?.address ?? ""}
           />
-          <input type="hidden" name="saved_address_id" value={selectedId} />
+          <input type="hidden" name="fulfillment_method" value={method} />
+          <input type="hidden" name="saved_address_id" value={pickup ? "" : selectedId} />
           <input type="hidden" name="delivery_window" value={deliveryWindow} />
           <input type="hidden" name="scheduled_time" value={scheduledTime} />
           <input type="hidden" name="event_type" value={occasion} />
@@ -568,7 +569,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
               disabled={placing || needsCartFix || details === undefined || checkingCoupon || (!!couponCode.trim() && !couponDiscount)}
               className="w-full"
             >
-              {placing ? "Getting your delivery quote…" : "Continue to payment"}
+              {placing ? (pickup ? "Preparing payment…" : "Getting your delivery quote…") : "Continue to payment"}
             </Button>
           </ActionBar>
         </form>
@@ -577,8 +578,9 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
   }
 
   return (
-    <Page title="Delivery" back={{ href: "/basket", label: "Cart" }}>
-      <section
+    <Page title="Order details" back={{ href: "/basket", label: "Cart" }}>
+      <section className="flex flex-col gap-3"><h2 className="type-heading-m">How would you like your food?</h2><div role="group" aria-label="Fulfillment method" className="grid grid-cols-2 gap-3">{(["delivery", "pickup"] as const).map(option => <button key={option} type="button" aria-pressed={method === option} onClick={() => {setMethod(option);setProblems({});}} className={cn("rounded-card border p-4 text-left focus-ring", method === option ? "border-action bg-action-subtle" : "border-line-strong bg-surface")}><span className="type-body-m-strong block">{option === "delivery" ? "Delivery" : "Pickup"}</span><span className="type-body-s text-fg-secondary">{option === "delivery" ? "Courier to your address" : "Collect from kitchen, no fee"}</span></button>)}</div>{pickup && <Alert tone="info" title="Collect from the kitchen">Pay in advance and collect when the kitchen marks the food ready. Collection details appear after payment.</Alert>}</section>
+      {!pickup && <section
         className="flex flex-col gap-3"
         aria-labelledby="checkout-address-heading"
       >
@@ -756,17 +758,17 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
             Add an address
           </button>
         )}
-      </section>
+      </section>}
 
       <section className="flex flex-col gap-1.5">
-        <h2 className="type-body-s-strong text-fg">On-site contact</h2>
+        <h2 className="type-body-s-strong text-fg">Contact</h2>
         {account.phone ? (
           <>
             <p className="type-body-m text-fg">
               {[account.name, account.phone].filter(Boolean).join(" · ")}
             </p>
             <p className="type-body-s text-fg-secondary">
-              The rider calls this number on arrival.{" "}
+              {pickup ? "The kitchen can reach you about collection." : "The rider calls this number on arrival."}{" "}
               <Link
                 href="/account"
                 className="focus-ring type-body-s-strong rounded-sm text-fg-action hover:underline"
@@ -788,7 +790,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
               </Link>
             }
           >
-            The rider needs a number to call when they arrive.
+            {pickup ? "The kitchen needs a way to reach you about collection." : "The rider needs a number to call when they arrive."}
           </Alert>
         )}
       </section>
@@ -797,7 +799,7 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
         <h2 className="type-heading-s text-fg">When</h2>
         <div id="checkout-date" className="flex flex-col gap-1.5">
           <label htmlFor="delivery-date" className="type-body-s-strong text-fg">
-            Delivery date
+            {pickup ? "Pickup date" : "Delivery date"}
           </label>
           <div
             className={cn(
@@ -827,68 +829,16 @@ export function CheckoutFlow({ vendorId }: { vendorId: string }) {
           )}
         </div>
 
-        <fieldset id="checkout-window" className="flex flex-col gap-2">
-          <legend className="type-body-s-strong mb-2 text-fg">
-            Delivery window{date && ` · ${shortDate(date)}`}
-          </legend>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {WINDOWS.map((option) => (
-              <SlotOption
-                key={option.value}
-                name="delivery_window_choice"
-                value={option.value}
-                time={option.label}
-                meta={option.meta}
-                checked={deliveryWindow === option.value}
-                onChange={() => {
-                  setDeliveryWindow(option.value);
-                  setProblems((current) => ({ ...current, window: undefined }));
-                }}
-                className="min-w-0"
-              />
-            ))}
+        {kitchen?.openingHours && <p className="type-body-s text-fg-secondary">Kitchen availability: {kitchen.openingHours} (WAT)</p>}
+        <div id="checkout-window" className="flex flex-col gap-1.5">
+          <label htmlFor="exact-time" className="type-body-s-strong text-fg">{pickup ? "Preferred pickup time" : "Preferred delivery time"} (WAT)</label>
+          <div className={cn(fieldBoxClasses, "border-line-strong sm:max-w-[240px]")}>
+            <Clock {...icon} aria-hidden className="text-fg-secondary" />
+            <input id="exact-time" type="time" required value={exactTime} onChange={event => {setExactTime(event.target.value);setProblems(current => ({...current, window: undefined}));}} className="type-body-m h-full min-w-0 flex-1 bg-transparent text-fg outline-none" />
           </div>
-          {problems.window && (
-            <FieldError id="checkout-window-error">
-              {problems.window}
-            </FieldError>
-          )}
-        </fieldset>
-
-        {exactTimeOpen ? (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="exact-time" className="type-body-s-strong text-fg">
-              Exact time (optional)
-            </label>
-            <div
-              className={cn(
-                fieldBoxClasses,
-                "border-line-strong sm:max-w-[240px]",
-              )}
-            >
-              <Clock {...icon} aria-hidden className="text-fg-secondary" />
-              <input
-                id="exact-time"
-                type="time"
-                value={exactTime}
-                onChange={(event) => setExactTime(event.target.value)}
-                className="type-body-m h-full min-w-0 flex-1 bg-transparent text-fg outline-none"
-              />
-            </div>
-            <p className="type-body-s text-fg-secondary">
-              Shared with the kitchen as your preferred time.
-            </p>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setExactTimeOpen(true)}
-            className="focus-ring type-body-s-strong inline-flex h-11 items-center gap-1.5 self-start rounded-control text-fg-action hover:underline"
-          >
-            <Clock {...icon} aria-hidden />
-            Need an exact time for an event?
-          </button>
-        )}
+          {problems.window && <FieldError id="checkout-window-error">{problems.window}</FieldError>}
+          <p className="type-body-s text-fg-secondary">Choose a future time within the kitchen's schedule. The kitchen confirms your order before preparation.</p>
+        </div>
       </section>
 
       <fieldset className="flex flex-col gap-2">

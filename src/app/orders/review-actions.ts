@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authClient, requireCustomer } from "@/lib/server/auth";
 import { adminClient } from "@/lib/server/admin";
@@ -60,14 +60,14 @@ export async function submitOrderReview(formData: FormData) {
   const { data: order, error: orderError } =
     await client
       .from("orders")
-      .select("id, user_id, vendor_id, status")
+      .select("id, user_id, vendor_id, status, payment_status")
       .eq("id", orderId)
       .eq("user_id", customer.id)
       .maybeSingle();
 
   if (orderError) {
     throw new Error(
-      `Could not verify order: ${orderError.message}`,
+      "Could not verify your order. Please try again.",
     );
   }
 
@@ -78,11 +78,11 @@ export async function submitOrderReview(formData: FormData) {
   }
 
   if (
-    order.status !== "completed" &&
-    order.status !== "delivered"
+    order.payment_status !== "paid" ||
+    (order.status !== "completed" && order.status !== "delivered")
   ) {
     throw new Error(
-      "You can review an order only after it has been delivered.",
+      "You can review only a paid, completed order.",
     );
   }
 
@@ -113,7 +113,7 @@ export async function submitOrderReview(formData: FormData) {
     }
 
     throw new Error(
-      `Could not save review: ${reviewError.message}`,
+      "Could not save your review. Please try again.",
     );
   }
 
@@ -122,4 +122,14 @@ export async function submitOrderReview(formData: FormData) {
   revalidatePath(`/kitchens/${order.vendor_id}`);
 
   redirect(`/orders/${order.id}?reviewed=true`);
+}
+export type ReviewState = { error: string };
+export async function reviewOrder(_previous: ReviewState, formData: FormData): Promise<ReviewState> {
+  try {
+    await submitOrderReview(formData);
+    return { error: "" };
+  } catch (error) {
+    unstable_rethrow(error);
+    return { error: error instanceof Error ? error.message : "We couldn't save your review. Try again." };
+  }
 }

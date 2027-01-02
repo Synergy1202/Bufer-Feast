@@ -124,13 +124,13 @@ export default async function VendorSettingsPage({ searchParams }: { searchParam
             <div className="space-y-1">
               <label className="text-xs font-bold text-gray-500 uppercase">Opening Hours / Availability</label>
               <textarea 
-                name="opening_hours" 
+                readOnly 
                 rows={2} 
                 defaultValue={profile?.opening_hours || "Monday - Saturday: 8:00 AM - 6:00 PM"}
                 placeholder="e.g., Mon - Fri: 9am - 5pm"
                 className="w-full px-4 py-3 bg-[#FDFBF7] border border-[#E7E5E4] rounded-xl focus:ring-2 focus:ring-[#84CC16] outline-none resize-none" 
               />
-              <p className="text-xs text-gray-400">Let customers know when you are usually available to cook.</p>
+              <p className="text-xs text-gray-400">Manage your weekly schedule in <a href="/vendor/availability" className="underline font-semibold">Availability</a>.</p>
             </div>
           </div>
         </div>

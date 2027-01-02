@@ -85,7 +85,7 @@ export default async function VendorOrdersPage({
       ) : (
         <ul className="flex flex-col gap-3">
           {shown.map((order) => {
-            const badge = orderBadge(order.status, "paid");
+            const badge = orderBadge(order.status, "paid", order.delivery_provider === "pickup");
             return (
               <li key={order.id}>
                 <Link
@@ -95,8 +95,8 @@ export default async function VendorOrdersPage({
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="type-body-m-strong text-fg">
-                        {deliveryWhen(order.scheduled_time, order.delivery_window) ||
-                          "No delivery date"}
+                        {order.delivery_provider === "pickup" ? "Pickup · " : ""}{deliveryWhen(order.scheduled_time, order.delivery_window) ||
+                          "No scheduled date"}
                       </span>
                       <StatusBadge status={badge.status} label={badge.label} />
                       {order.allergies && (

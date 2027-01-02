@@ -25,9 +25,19 @@ import {
   addAddress,
   deleteAddress,
   logoutUser,
-  updateFullName,
-  updatePhone,
 } from "./actions";
+
+async function saveProfileField(field: "full_name" | "phone", value: string): Promise<string> {
+  const response = await fetch("/api/account/profile", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ field, value }), credentials: "same-origin",
+  }).catch(() => null);
+  const result = await response?.json().catch(() => null);
+  if (!response?.ok || result?.ok !== true || typeof result?.value !== "string") {
+    throw new Error(typeof result?.error === "string" ? result.error : "We couldn’t confirm the save. Refresh your account before trying again.");
+  }
+  return result.value;
+}
 
 type Profile = { full_name?: string | null; phone?: string | null } | null;
 type SavedAddress = { id: string; label: string | null; address: string | null };
@@ -51,6 +61,8 @@ export default function AccountClient({
     profile?.full_name === "User" ? "" : profile?.full_name || "",
   );
   const [phone, setPhone] = useState(profile?.phone || "");
+  const [savedName, setSavedName] = useState(profile?.full_name === "User" ? "" : profile?.full_name || "");
+  const [savedPhone, setSavedPhone] = useState(profile?.phone || "");
   const [nameNotice, setNameNotice] = useState<Notice>(null);
   const [phoneNotice, setPhoneNotice] = useState<Notice>(null);
   const [addressNotice, setAddressNotice] = useState<Notice>(null);
@@ -65,8 +77,8 @@ export default function AccountClient({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loggingOut, startLogout] = useTransition();
 
-  const hasName = !!profile?.full_name && profile.full_name !== "User";
-  const hasPhone = !!profile?.phone;
+  const hasName = Boolean(savedName);
+  const hasPhone = Boolean(savedPhone);
   const hasAddress = addresses.length > 0;
   const completion = (hasName ? 34 : 0) + (hasPhone ? 33 : 0) + (hasAddress ? 33 : 0);
   const missing = [
@@ -81,14 +93,14 @@ export default function AccountClient({
     setNameNotice(null);
     startSaveName(async () => {
       try {
-        await updateFullName(fullName);
+        const confirmed = await saveProfileField("full_name", fullName);
+        setSavedName(confirmed);
         setNameNotice({ tone: "success", title: "Name saved." });
-        router.refresh();
       } catch (err) {
         setNameNotice({
           tone: "danger",
           title: "Couldn't save your name.",
-          body: err instanceof Error ? err.message : "Please try again.",
+          body: err instanceof Error ? err.message : "Refresh your account to check whether your changes were saved.",
         });
       }
     });
@@ -100,9 +112,9 @@ export default function AccountClient({
     setPhoneNotice(null);
     startSavePhone(async () => {
       try {
-        await updatePhone(phone);
+        const confirmed = await saveProfileField("phone", phone);
+        setSavedPhone(confirmed);
         setPhoneNotice({ tone: "success", title: "Phone number saved." });
-        router.refresh();
       } catch (err) {
         setPhoneNotice({
           tone: "danger",
@@ -211,7 +223,7 @@ export default function AccountClient({
           <div className="flex flex-col gap-1">
             <p className="type-body-s-strong text-fg-secondary">Profile</p>
             <h2 className="type-heading-s text-fg">
-              {hasName ? profile?.full_name : "Finish setting up your account"}
+              {hasName ? savedName : "Finish setting up your account"}
             </h2>
             <p className="type-body-s text-fg-secondary">{user.email}</p>
           </div>

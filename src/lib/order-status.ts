@@ -48,9 +48,10 @@ export function isDelivered(status: string) {
 export function orderBadge(
   status: string,
   paymentStatus: string | null,
+  pickup = false,
 ): { status: BadgeStatus; label?: string } {
   if (isCancelled(status)) return { status: "Rejected", label: "Cancelled" };
-  if (isDelivered(status)) return { status: "Delivered" };
+  if (isDelivered(status)) return { status: "Delivered", ...(pickup ? { label: "Collected" } : {}) };
   if (paymentStatus !== "paid") {
     return paymentStatus === "pending"
       ? { status: "Pending review", label: "Payment pending" }
@@ -62,7 +63,7 @@ export function orderBadge(
     case "preparing":
       return { status: "Preparing" };
     case "ready":
-      return { status: "Ready for dispatch" };
+      return { status: "Ready for dispatch", ...(pickup ? { label: "Ready for pickup" } : {}) };
     case "out_for_delivery":
       return { status: "Out for delivery" };
     default:
@@ -115,7 +116,7 @@ export function deliveryWhen(
       hourCycle: "h23",
       timeZone: "Africa/Lagos",
     }).format(date);
-    if (time !== "12:00") parts.push(time);
+    parts.push(time);
   }
   return parts.join(" · ");
 }

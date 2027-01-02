@@ -32,6 +32,7 @@ import {
   servingsLabel,
   suggestedServings,
 } from "@/lib/menu-rules";
+import { lagosDateTime, takingOrdersNow } from "@/lib/kitchen-schedule";
 import { stickyActionBarRef } from "@/lib/sticky-action-bar";
 import { DeliveryContext } from "../../delivery-context";
 import type { StorefrontMenu, StorefrontVendor } from "../storefront";
@@ -112,7 +113,9 @@ export function PlanBuilder({
   }
 
   const name = vendor.display_name?.trim() || "Local kitchen";
-  const isOpen = vendor.is_open !== false;
+  const isOpen = vendor.is_open !== false && (!clock || takingOrdersNow(vendor.is_open, vendor.opening_hours));
+  const cutoffClock = plan.date && clock && plan.date > lagosDateTime().date ? null : clock;
+  const checkoutHref = plan.date ? `/checkout?vendor=${encodeURIComponent(vendor.id)}&date=${encodeURIComponent(plan.date)}` : "/basket";
   const selection = picked ?? new Map<string, Amount>();
 
   const countFor = (menu: StorefrontMenu) => {
@@ -125,7 +128,7 @@ export function PlanBuilder({
   // Dishes past today's cut-off can't be ordered, so they're left out of the
   // plan and left alone in the order (checkout explains why it can't take them).
   const orderable = (menu: StorefrontMenu) =>
-    isOpen && !isPastCutoff(menu, clock);
+    isOpen && !isPastCutoff(menu, cutoffClock);
 
   const chosen = menus.filter(
     (menu) => selection.has(menu.id) && orderable(menu),
@@ -178,7 +181,7 @@ export function PlanBuilder({
         totalPrice: menu.price_per_serving * count,
       });
     }
-    router.push("/basket");
+    router.push(chosen.length ? checkoutHref : "/basket");
   }
 
   function handlePlanChange(next: DeliveryPlan) {
@@ -205,8 +208,8 @@ export function PlanBuilder({
 
   const action =
     unchanged && chosen.length > 0 ? (
-      <Link href="/basket" className={buttonClasses({ className: "w-full" })}>
-        Go to basket · {naira.format(subtotal)}
+      <Link href={checkoutHref} className={buttonClasses({ className: "w-full" })}>
+        Continue · {naira.format(subtotal)}
       </Link>
     ) : (
       <Button className="w-full" onClick={handleSave} disabled={!canSave}>
@@ -283,7 +286,7 @@ export function PlanBuilder({
                     count={countFor(menu)}
                     dishHref={`/menus/${menu.id}?${planQuery}`}
                     canOrder={isOpen}
-                    pastCutoff={isPastCutoff(menu, clock)}
+                    pastCutoff={isPastCutoff(menu, cutoffClock)}
                     onChange={(amount) => setAmount(menu.id, amount)}
                   />
                 </li>

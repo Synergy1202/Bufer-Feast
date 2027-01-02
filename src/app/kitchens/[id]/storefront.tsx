@@ -7,6 +7,7 @@ import {
   Clock,
   type LucideIcon,
   Plus,
+  Star,
   Trash2,
   TriangleAlert,
   Truck,
@@ -40,6 +41,7 @@ import {
   suggestedServings,
 } from "@/lib/menu-rules";
 import type { KitchenDistance } from "@/lib/server/kitchen-distance";
+import { lagosDateTime, takingOrdersNow } from "@/lib/kitchen-schedule";
 import { stickyActionBarRef } from "@/lib/sticky-action-bar";
 import { kitchenDistancesFor } from "../actions";
 
@@ -50,6 +52,7 @@ export type StorefrontVendor = {
   location: string | null;
   is_open: boolean | null;
   opening_hours: string | null;
+  bio?: string | null;
   /** Logo, or else first published dish photo. */
   cover?: KitchenCoverImage | null;
 };
@@ -67,6 +70,9 @@ export type StorefrontMenu = {
   max_supply_limit: number | null;
   cut_off_time: string | null;
 };
+
+type PublicReview = { id: string; kitchen_rating: number; food_rating: number; comment: string | null; created_at: string };
+type PublicReviews = { total: number; entries: PublicReview[] };
 
 const OTHER_CATEGORY = "More from this kitchen";
 
@@ -97,12 +103,14 @@ function InfoPill({
 export function Storefront({
   vendor,
   menus,
+  reviews,
   loadFailed,
   plan,
   hasPlan,
 }: {
   vendor: StorefrontVendor | null;
   menus: StorefrontMenu[];
+  reviews: PublicReviews | null;
   loadFailed: boolean;
   plan: DeliveryPlan;
   hasPlan: boolean;
@@ -112,6 +120,8 @@ export function Storefront({
   const [area, setArea] = useState<string | null>(null);
   const [clock, setClock] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [preorderDate, setPreorderDate] = useState(plan.date || "");
+  const [menuMode, setMenuMode] = useState<"all" | "unit" | "bulk">("all");
 
   useEffect(() => {
     setClock(lagosClock());
@@ -137,13 +147,15 @@ export function Storefront({
   const sections = useMemo(() => {
     const groups = new Map<string, StorefrontMenu[]>();
     for (const menu of menus) {
+      if (menuMode === "unit" && minimumServings(menu) !== 1) continue;
+      if (menuMode === "bulk" && minimumServings(menu) === 1 && maximumServings(menu) <= 1) continue;
       const key = menu.category?.trim() || OTHER_CATEGORY;
       groups.set(key, [...(groups.get(key) ?? []), menu]);
     }
     return [...groups.entries()].sort(([a], [b]) =>
       a === OTHER_CATEGORY ? 1 : b === OTHER_CATEGORY ? -1 : a.localeCompare(b),
     );
-  }, [menus]);
+  }, [menus, menuMode]);
 
   const backHref = hasPlan
     ? `/kitchens?${deliveryPlanQuery(plan)}`
@@ -167,7 +179,10 @@ export function Storefront({
   }
 
   const name = vendor.display_name?.trim() || "Local kitchen";
-  const isOpen = vendor.is_open !== false;
+  const isOpen = vendor.is_open !== false && (!clock || takingOrdersNow(vendor.is_open, vendor.opening_hours));
+  const activePlan = { ...plan, date: preorderDate || null };
+  const upcoming = Boolean(preorderDate && clock && preorderDate > lagosDateTime().date);
+  const dateQuery = preorderDate ? `&date=${encodeURIComponent(preorderDate)}` : "";
   const lines = items.filter((item) => item.vendor_id === vendor.id);
   const otherKitchenLines = items.length - lines.length;
   const subtotal = lines.reduce((sum, item) => sum + item.totalPrice, 0);
@@ -175,7 +190,7 @@ export function Storefront({
 
   function handleAdd(menu: StorefrontMenu) {
     if (!vendor || !isOpen) return;
-    const headcount = suggestedServings(menu, hasPlan ? plan.guests : null);
+    const headcount = suggestedServings(menu, menuMode === "unit" ? 1 : menuMode === "bulk" ? Math.max(2, plan.guests) : hasPlan ? plan.guests : null);
     addToCart({
       id: menu.id,
       menu_id: menu.id,
@@ -228,9 +243,36 @@ export function Storefront({
                 {name}
               </h1>
               {meta && <p className="type-body-s text-fg-secondary">{meta}</p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={cn("type-body-s-strong rounded-full px-3 py-1", isOpen ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning")}>{isOpen ? "Accepting orders" : "Not accepting orders"}</span>
+                {reviews && reviews.entries.length > 0 ? (
+                  <a href="#kitchen-reviews" className="type-body-s-strong flex items-center gap-1.5 text-fg-action underline-offset-2 hover:underline">
+                    <Star size={16} className="fill-action text-action" aria-hidden />
+                    {(reviews.entries.reduce((sum, r) => sum + r.kitchen_rating, 0) / reviews.entries.length).toFixed(1)} · {reviews.total} {reviews.total === 1 ? "review" : "reviews"}
+                  </a>
+                ) : reviews ? <a href="#kitchen-reviews" className="type-body-s text-fg-secondary">No reviews yet</a> : null}
+              </div>
             </header>
+            {vendor.bio?.trim() && (
+              <section className="rounded-card border border-line bg-surface p-4 md:p-5">
+                <h2 className="type-heading-s mb-2">About this kitchen</h2>
+                <p className="type-body-m whitespace-pre-wrap break-words text-fg-secondary">{vendor.bio.trim().slice(0, 2000)}</p>
+              </section>
+            )}
+            <nav aria-label="Kitchen sections" className="flex flex-wrap gap-2">
+              <a href="#kitchen-availability" className={buttonClasses({ variant: "secondary", size: "m" })}>Availability</a>
+              <a href="#kitchen-menu" className={buttonClasses({ variant: "secondary", size: "m" })}>Menu</a>
+              <a href="#kitchen-reviews" className={buttonClasses({ variant: "secondary", size: "m" })}>Reviews</a>
+            </nav>
+            <section id="kitchen-availability" className="scroll-mt-24 rounded-card border border-line bg-surface p-4 md:p-5">
+              <h2 className="type-heading-s mb-2 flex items-center gap-2"><Clock size={20} aria-hidden className="text-fg-action" /> Availability</h2>
+              <p className="type-body-m text-fg">{vendor.opening_hours || "Opening hours have not been added yet."}</p>
+              <p className="type-body-s mt-1 text-fg-secondary">Open hours are in West Africa Time. Order for today or choose a future date while the kitchen is accepting orders.</p>
+              <label className="mt-3 flex flex-col gap-1 type-body-s-strong">Pre-order date (optional)<input type="date" min={clock ? lagosDateTime().date : undefined} value={preorderDate} onChange={(event) => setPreorderDate(event.target.value)} className="w-full rounded-control border border-line-strong bg-surface p-3 type-body-m" /></label>
+              <p className="type-body-s mt-2 text-fg-secondary">Delivery or free pickup at the kitchen.</p>
+            </section>
 
-            {(distance || vendor.opening_hours) && (
+            {distance && (
               <ul aria-label="Kitchen details" className="flex flex-wrap gap-2">
                 {distance && area && (
                   <InfoPill
@@ -242,15 +284,13 @@ export function Storefront({
                       : `Doesn't deliver to ${area}`}
                   </InfoPill>
                 )}
-                {vendor.opening_hours && (
-                  <InfoPill icon={Clock}>{vendor.opening_hours}</InfoPill>
-                )}
+
               </ul>
             )}
 
             {menus.length > 0 && (
               <Link
-                href={`/kitchens/${vendor.id}/plan?${deliveryPlanQuery(plan)}`}
+                href={`/kitchens/${vendor.id}/plan?${deliveryPlanQuery(activePlan)}`}
                 className={buttonClasses({
                   variant: "secondary",
                   size: "m",
@@ -263,7 +303,7 @@ export function Storefront({
                   absoluteStrokeWidth
                   aria-hidden
                 />
-                Plan for {plan.guests} {plan.guests === 1 ? "guest" : "guests"}
+                Plan a bulk or scheduled order
               </Link>
             )}
 
@@ -283,6 +323,15 @@ export function Storefront({
               </Alert>
             )}
 
+            <section id="kitchen-menu" className="scroll-mt-24 flex flex-col gap-3">
+              <h2 className="type-heading-m">Menu</h2>
+              <div role="group" aria-label="Order type" className="flex flex-wrap gap-2">
+                {([["all", "All dishes"], ["unit", "Single portions"], ["bulk", "Bulk orders"]] as const).map(([mode, label]) => (
+                  <button key={mode} type="button" aria-pressed={menuMode === mode} onClick={() => setMenuMode(mode)}
+                    className={cn("type-body-s-strong rounded-full border px-4 py-2 focus-ring", menuMode === mode ? "border-action bg-action text-white" : "border-line-strong bg-surface text-fg")}>{label}</button>
+                ))}
+              </div>
+            </section>
             {!loadFailed && menus.length === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-panel border border-line bg-surface px-4 py-10 text-center">
                 <ChefHat
@@ -297,6 +346,8 @@ export function Storefront({
                   This kitchen hasn't published its menu.
                 </p>
               </div>
+            ) : sections.length === 0 && menus.length > 0 ? (
+              <p className="rounded-card border border-line bg-surface p-4 text-fg-secondary">No dishes match this order type. Try another category.</p>
             ) : (
               sections.map(([category, categoryMenus]) => (
                 <section
@@ -310,10 +361,10 @@ export function Storefront({
                       <li key={menu.id}>
                         <MenuItemCard
                           menu={menu}
-                          href={`/menus/${menu.id}${hasPlan ? `?${deliveryPlanQuery(plan)}` : ""}`}
+                          href={`/menus/${menu.id}${hasPlan || preorderDate ? `?${deliveryPlanQuery(activePlan)}` : ""}`}
                           line={lineFor(menu.id)}
                           canOrder={isOpen}
-                          clock={clock}
+                          clock={upcoming ? null : clock}
                           onAdd={() => handleAdd(menu)}
                           onChange={(count) => updateQuantity(menu.id, count)}
                           onRemove={(line) => handleRemove(line)}
@@ -324,6 +375,7 @@ export function Storefront({
                 </section>
               ))
             )}
+            <ReviewSection reviews={reviews} />
           </div>
 
           <aside className="hidden lg:block">
@@ -333,7 +385,7 @@ export function Storefront({
                 lines={lines}
                 subtotal={subtotal}
                 otherKitchenLines={otherKitchenLines}
-                plan={plan}
+                plan={activePlan}
                 hasPlan={hasPlan}
               />
             </div>
@@ -354,7 +406,7 @@ export function Storefront({
               </span>
             </div>
             <Link
-              href={`/checkout?vendor=${encodeURIComponent(vendor.id)}`}
+              href={`/checkout?vendor=${encodeURIComponent(vendor.id)}${dateQuery}`}
               className={buttonClasses({ className: "shrink-0" })}
             >
               Continue to checkout
@@ -363,6 +415,38 @@ export function Storefront({
         )}
       </div>
     </div>
+  );
+}
+
+function ReviewSection({ reviews }: { reviews: PublicReviews | null }) {
+  const entries = reviews?.entries ?? [];
+  const avg = (key: "kitchen_rating" | "food_rating") =>
+    entries.length ? (entries.reduce((sum, review) => sum + review[key], 0) / entries.length).toFixed(1) : null;
+  return (
+    <section id="kitchen-reviews" className="scroll-mt-24 flex flex-col gap-4 rounded-panel border border-line bg-surface p-4 md:p-6">
+      <h2 className="type-heading-m">Customer reviews</h2>
+      {!reviews ? <p className="type-body-s text-fg-secondary">Reviews could not be loaded right now.</p> :
+       entries.length === 0 ? <p className="type-body-m text-fg-secondary">No reviews yet. Customers can rate this kitchen after completing an order.</p> :
+       <>
+         <div className="grid grid-cols-2 gap-3 rounded-card bg-canvas p-3">
+           <div><p className="type-body-s text-fg-secondary">Kitchen &amp; service</p><p className="type-heading-l flex items-center gap-2"><Star size={22} aria-hidden className="fill-action text-action" /> {avg("kitchen_rating")}/5</p></div>
+           <div><p className="type-body-s text-fg-secondary">Food</p><p className="type-heading-l flex items-center gap-2"><Star size={22} aria-hidden className="fill-action text-action" /> {avg("food_rating")}/5</p></div>
+         </div>
+         <p className="type-body-s text-fg-secondary">{reviews.total} verified {reviews.total === 1 ? "review" : "reviews"}{reviews.total > entries.length ? "; averages reflect the latest " + entries.length : ""}</p>
+         <ul className="divide-y divide-line">
+           {entries.map((review) => (
+             <li key={review.id} className="flex flex-col gap-2 py-3">
+               <div className="flex flex-wrap justify-between gap-2"><span className="type-body-s-strong">Verified customer</span><time className="type-caption text-fg-secondary" dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" })}</time></div>
+               <div className="flex flex-wrap gap-3 type-body-s text-fg-secondary">
+                 <span className="flex items-center gap-1"><Star size={16} aria-hidden className="fill-action text-action" /> Service {review.kitchen_rating}/5</span>
+                 <span className="flex items-center gap-1"><Star size={16} aria-hidden className="fill-action text-action" /> Food {review.food_rating}/5</span>
+               </div>
+               {review.comment && <p className="type-body-m whitespace-pre-wrap break-words">{review.comment}</p>}
+             </li>
+           ))}
+         </ul>
+       </>}
+    </section>
   );
 }
 
@@ -589,7 +673,7 @@ function OrderPanel({
             />
           </FeeList>
           <Link
-            href={`/checkout?vendor=${encodeURIComponent(vendorId)}`}
+            href={`/checkout?vendor=${encodeURIComponent(vendorId)}${plan.date ? `&date=${encodeURIComponent(plan.date)}` : ""}`}
             className={buttonClasses({ className: "w-full" })}
           >
             Continue to checkout

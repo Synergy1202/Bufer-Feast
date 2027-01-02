@@ -79,7 +79,8 @@ export default async function OrderPage({
   const paid = order.payment_status === "paid";
   const cancelled = isCancelled(order.status);
   const delivered = isDelivered(order.status);
-  const badge = orderBadge(order.status, order.payment_status);
+  const pickup = order.delivery_provider === "pickup";
+  const badge = orderBadge(order.status, order.payment_status, pickup);
   const when = deliveryWhen(order.scheduled_time, order.delivery_window);
   const food = foodTotal(order);
   const deliveryFee = Number(order.delivery_fee || 0);
@@ -206,7 +207,7 @@ export default async function OrderPage({
             It helps other customers choose a kitchen.
           </Alert>
         ) : (
-          <Alert tone="success" title="Delivered" role="status">
+          <Alert tone="success" title={pickup ? "Collected" : "Delivered"} role="status">
             Enjoy your meal. Let others know how {kitchenName} did.
           </Alert>
         )}
@@ -253,11 +254,11 @@ export default async function OrderPage({
               title="Payment received"
               detail={paidAt ?? undefined}
             />
-            {ORDER_FLOW.map((step, index) => (
+            {ORDER_FLOW.map((step, index) => pickup && step === "out_for_delivery" ? null : (
               <TimelineStep
                 key={step}
                 state={states[index]}
-                title={STEP_TITLES[step]}
+                title={pickup && step === "ready" ? "Ready for pickup" : pickup && step === "delivered" ? "Collected" : STEP_TITLES[step]}
                 detail={
                   states[index] === "current" && step === "confirmed"
                     ? "Waiting for the kitchen"
@@ -280,6 +281,8 @@ export default async function OrderPage({
               Track with the courier
               <ExternalLink {...icon} aria-hidden />
             </a>
+          ) : pickup ? (
+            <p className="type-body-s text-fg-secondary">Collect your order at the kitchen once it is ready.</p>
           ) : (
             <p className="type-body-s text-fg-secondary">
               Live tracking isn't available yet. This page shows each step as
@@ -310,7 +313,11 @@ export default async function OrderPage({
             {servingsLabel(order.headcount)}
           </Detail>
         ) : null}
-        {order.delivery_address && (
+        {pickup ? (
+          <Detail icon={<MapPin {...icon} aria-hidden />}>
+            Pickup · {paid ? order.delivery_address || "Contact support for your collection address." : "Collection address available after payment."}
+          </Detail>
+        ) : order.delivery_address && (
           <Detail icon={<MapPin {...icon} aria-hidden />}>
             {order.delivery_address}
           </Detail>
@@ -350,8 +357,8 @@ export default async function OrderPage({
           <FeeRow label="Food" amount={naira.format(food)} />
            {discount > 0 && <FeeRow label={`Coupon (${order.coupon_code})`} amount={`−${naira.format(discount)}`} />}
           <FeeRow
-            label="Delivery"
-            amount={deliveryFee > 0 ? naira.format(deliveryFee) : "Not quoted"}
+            label={pickup ? "Pickup" : "Delivery"}
+            amount={pickup ? "Free" : deliveryFee > 0 ? naira.format(deliveryFee) : "Not quoted"}
           />
           <FeeRow
             type="total"

@@ -2,10 +2,11 @@
 
 import { cn } from "cn";
 import { Star } from "lucide-react";
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
-import { submitOrderReview } from "../review-actions";
+import { reviewOrder, type ReviewState } from "../review-actions";
+import { Alert } from "@/components/ds/alert";
 
 export function ReviewForm({
   orderId,
@@ -16,14 +17,14 @@ export function ReviewForm({
 }) {
   const [kitchenRating, setKitchenRating] = useState(0);
   const [foodRating, setFoodRating] = useState(0);
-  const [sending, setSending] = useState(false);
+  const [state, action, sending] = useActionState<ReviewState, FormData>(reviewOrder, { error: "" });
+  const [comment, setComment] = useState("");
 
   return (
     <Card className="flex flex-col gap-4">
       <h2 className="type-heading-s text-fg">Rate your order</h2>
       <form
-        action={submitOrderReview}
-        onSubmit={() => setSending(true)}
+        action={action}
         className="flex flex-col gap-4"
       >
         <input type="hidden" name="order_id" value={orderId} />
@@ -49,15 +50,18 @@ export function ReviewForm({
           <textarea
             id={`review-${orderId}`}
             name="comment"
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
             rows={3}
             maxLength={1000}
             placeholder="What did your guests think?"
             className="type-body-m w-full rounded-control border border-line-strong bg-surface px-3.5 py-3 text-fg outline-none placeholder:text-fg-tertiary focus:border-ink focus:shadow-[inset_0_0_0_1px_var(--color-ink)]"
           />
           <p className="type-body-s text-fg-secondary">
-            Reviews are only open to customers with a delivered order.
+            Only customers with a paid, completed order can review.
           </p>
         </div>
+        {state.error && <Alert tone="danger" title="Review not saved" role="alert">{state.error}</Alert>}
         <Button
           type="submit"
           disabled={sending || kitchenRating === 0 || foodRating === 0}

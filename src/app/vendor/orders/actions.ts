@@ -29,7 +29,7 @@ export async function changeOrderStatus(
 
     const { data: order, error: readError } = await admin
       .from("orders")
-      .select("id, status, payment_status")
+      .select("id, status, payment_status, delivery_provider")
       .eq("id", orderId)
       .eq("vendor_id", vendor.id)
       .maybeSingle();
@@ -40,7 +40,7 @@ export async function changeOrderStatus(
         error: "This order hasn't been paid for, so it can't be updated yet.",
       };
     }
-    if (!NEXT_STATUSES[order.status]?.includes(next)) {
+    if (!(order.status === "ready" && order.delivery_provider === "pickup" ? ["delivered"] : NEXT_STATUSES[order.status])?.includes(next)) {
       return {
         error:
           "This order has already moved on. Refresh the page to see its current status.",

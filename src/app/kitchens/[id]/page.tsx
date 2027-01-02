@@ -22,6 +22,7 @@ export default async function KitchenPage({
     <Storefront
       vendor={result.status === "ok" ? result.vendor : null}
       menus={result.status === "ok" ? result.menus : []}
+      reviews={result.status === "ok" ? result.reviews : null}
       loadFailed={
         result.status === "failed" ||
         (result.status === "ok" && result.menusFailed)

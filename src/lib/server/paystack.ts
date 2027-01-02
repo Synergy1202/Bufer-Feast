@@ -116,7 +116,7 @@ export async function markOrderPaid(reference: string) {
   });
   const { data: order, error: orderError } = await client
     .from("orders")
-    .select("id, total_price, delivery_fee, coupon_discount, payment_status, shipbubble_request_token, shipbubble_service_code, shipbubble_courier_id")
+    .select("id, vendor_id, delivery_provider, delivery_address, total_price, delivery_fee, coupon_discount, payment_status, shipbubble_request_token, shipbubble_service_code, shipbubble_courier_id")
     .eq("id", orderId)
     .eq("payment_reference", reference)
     .maybeSingle();
@@ -130,12 +130,18 @@ export async function markOrderPaid(reference: string) {
   }
 
   if (order.payment_status !== "paid") {
+    let pickupAddress: string | null = null;
+    if (order.delivery_provider === "pickup") {
+      const { data } = await client.from("profiles").select("location").eq("id", order.vendor_id).maybeSingle();
+      pickupAddress = data?.location?.trim() || null;
+    }
     const { error } = await client
       .from("orders")
       .update({
         payment_status: "paid",
         payment_paid_at: payment.paid_at || new Date().toISOString(),
         payment_channel: payment.channel,
+        ...(pickupAddress ? { delivery_address: pickupAddress } : {}),
       })
       .eq("id", order.id)
       .eq("payment_reference", reference)
@@ -144,6 +150,7 @@ export async function markOrderPaid(reference: string) {
   }
 
   if (
+    order.delivery_provider !== "pickup" &&
     order.shipbubble_request_token &&
     order.shipbubble_service_code &&
     order.shipbubble_courier_id

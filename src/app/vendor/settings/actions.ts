@@ -84,7 +84,6 @@ export async function updateVendorSettings(formData: FormData) {
   const idProofType = textValue(formData, "id_proof_type");
   const idProofNumber = textValue(formData, "id_proof_number");
   const cacNumber = textValue(formData, "cac_number");
-  const openingHours = textValue(formData, "opening_hours");
 
   const notifyEmail = booleanValue(formData, "notify_email");
   const isOpen = booleanValue(formData, "is_open");
@@ -118,8 +117,6 @@ export async function updateVendorSettings(formData: FormData) {
       cac_number: cacNumber || null,
       notify_email: notifyEmail,
       is_open: isOpen,
-      opening_hours:
-        openingHours || "Monday - Saturday: 8:00 AM - 6:00 PM",
       id_document_url: idDocumentPath || currentIdUrl || null,
       cac_document_url: cacDocumentPath || currentCacUrl || null,
     })
