@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   List,
   LogOut,
+  MessageCircle,
   Package,
   ReceiptText,
   Settings,
@@ -25,6 +26,7 @@ const icon = { size: 18, strokeWidth: 2, absoluteStrokeWidth: true } as const;
 const LINKS = [
   { href: "/vendor/dashboard", label: "Dashboard", Icon: LayoutGrid },
   { href: "/vendor/orders", label: "Orders", Icon: ShoppingBag, badge: true },
+  { href: "/vendor/messages", label: "Messages", Icon: MessageCircle },
   { href: "/vendor/prep-sheet", label: "Prep list", Icon: List },
   { href: "/vendor/menus", label: "Catalogue", Icon: Package },
   { href: "/vendor/availability", label: "Availability", Icon: Clock },

@@ -222,6 +222,11 @@ export async function registerVendor(formData: FormData) {
     "accountName",
   );
 
+  const bio = getField(formData, "bio").slice(0, 1000);
+  const publicArea = getField(formData, "public_area").slice(0, 80);
+  const logo = getFile(formData, "logo");
+  if (logo && (!["image/jpeg", "image/png", "image/webp"].includes(logo.type) || logo.size > 2 * 1024 * 1024)) throw new Error("Choose a JPG, PNG or WebP logo of 2 MB or less.");
+  if (/\d/.test(publicArea) || publicArea.includes("@")) throw new Error("Use only your neighbourhood or city for the public area, not your full address.");
   const idDocument = getFile(formData, "id_document");
   const cacDocument = getFile(formData, "cac_document");
 
@@ -375,6 +380,8 @@ export async function registerVendor(formData: FormData) {
     ? `${userId}/cac-${timestamp}.${getFileExtension(cacDocument)}`
     : null;
 
+  const logoPath = logo ? `${userId}/logo-${crypto.randomUUID()}.${logo.type === "image/png" ? "png" : logo.type === "image/webp" ? "webp" : "jpg"}` : null;
+  let logoUrl: string | null = null;
   try {
     const idUpload = await admin.storage
       .from("vendor-documents")
@@ -404,6 +411,11 @@ export async function registerVendor(formData: FormData) {
       }
     }
 
+    if (logo && logoPath) {
+      const uploaded = await admin.storage.from("menu-images").upload(logoPath, logo, { contentType: logo.type, upsert: false });
+      if (uploaded.error) throw new Error("Could not upload your business logo. Please try again or add it after approval.");
+      logoUrl = admin.storage.from("menu-images").getPublicUrl(logoPath).data.publicUrl;
+    }
     const now = new Date().toISOString();
 
     const { error: profileError } = await admin
@@ -416,6 +428,9 @@ export async function registerVendor(formData: FormData) {
           phone,
           business_name: businessName,
           vendor_type: vendorType,
+          bio: bio || null,
+          logo_url: logoUrl,
+          public_area: publicArea || null,
           location,
           location_latitude: Number.isFinite(locationLatitude) && Math.abs(locationLatitude) <= 90 ? locationLatitude : null,
           location_longitude: Number.isFinite(locationLongitude) && Math.abs(locationLongitude) <= 180 ? locationLongitude : null,
@@ -469,7 +484,7 @@ export async function registerVendor(formData: FormData) {
         business_name: businessName,
         category: vendorType,
 
-        public_area: location,
+        public_area: publicArea || location,
         public_address: location,
         public_address_acknowledged: true,
         public_address_acknowledged_at: now,
@@ -502,6 +517,7 @@ export async function registerVendor(formData: FormData) {
       );
     }
   } catch (error) {
+    if (logoPath) await admin.storage.from("menu-images").remove([logoPath]);
     await admin.storage
       .from("vendor-documents")
       .remove([idPath, ...(cacPath ? [cacPath] : [])]);

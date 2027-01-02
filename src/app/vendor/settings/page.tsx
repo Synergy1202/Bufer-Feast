@@ -207,7 +207,7 @@ export default async function VendorSettingsPage({ searchParams }: { searchParam
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-gray-500 uppercase">Kitchen Bio / Description</label>
+              <label className="text-xs font-bold text-gray-500 uppercase" htmlFor="public-area">Public neighbourhood</label><input id="public-area" name="public_area" maxLength={80} defaultValue={profile?.public_area || ""} placeholder="e.g. Ikeja, Lagos" className="w-full px-4 py-3 bg-[#FDFBF7] border border-[#E7E5E4] rounded-xl outline-none" /><p className="text-xs text-gray-500">Only your neighbourhood is public. Your collection address is shared after a pickup order is paid.</p></div><div className="space-y-1"><label className="text-xs font-bold text-gray-500 uppercase">Kitchen Bio / Description</label>
               <textarea name="bio" rows={3} defaultValue={profile?.bio || ""} placeholder="Tell customers a little bit about your kitchen..." className="w-full px-4 py-3 bg-[#FDFBF7] border border-[#E7E5E4] rounded-xl focus:ring-2 focus:ring-[#84CC16] outline-none resize-none" />
             </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Menu, ShoppingCart, TicketPercent, User, X } from "lucide-react";
+import { Menu, MessageCircle, ShoppingCart, TicketPercent, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -74,6 +74,9 @@ export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
             )}
           </Link>
           {isLoggedIn && (
+            <Link href="/account/messages" className={cn(iconButton, "hidden sm:flex")} aria-label="Messages" title="Messages"><MessageCircle size={22} strokeWidth={2} absoluteStrokeWidth aria-hidden /></Link>
+          )}
+          {isLoggedIn && (
             <Link href="/account/referrals" className={iconButton} aria-label="Rewards and bonuses" title="Rewards and bonuses">
               <TicketPercent size={22} strokeWidth={2} absoluteStrokeWidth aria-hidden />
             </Link>
@@ -113,7 +116,7 @@ export function CustomerHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
         >
           {[
             ...links,
-            ...(isLoggedIn ? [{ href: "/account/referrals", label: "Rewards and bonuses" }] : []),
+            ...(isLoggedIn ? [{ href: "/account/messages", label: "Messages" }, { href: "/account/referrals", label: "Rewards and bonuses" }] : []),
             { href: accountHref, label: isLoggedIn ? "Account" : "Sign in" },
             { href: "/signup", label: "For vendors" },
           ].map((link) => (

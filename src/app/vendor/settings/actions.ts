@@ -81,6 +81,8 @@ export async function updateVendorSettings(formData: FormData) {
 
   const phone = textValue(formData, "phone");
   const bio = textValue(formData, "bio");
+  const publicArea = textValue(formData, "public_area").slice(0, 80);
+  if (/\d/.test(publicArea) || publicArea.includes("@")) throw new Error("Use your neighbourhood rather than a full street address.");
   const idProofType = textValue(formData, "id_proof_type");
   const idProofNumber = textValue(formData, "id_proof_number");
   const cacNumber = textValue(formData, "cac_number");
@@ -111,7 +113,8 @@ export async function updateVendorSettings(formData: FormData) {
     .from("profiles")
     .update({
       phone: phone || null,
-      bio: bio || null,
+      bio: bio.slice(0, 1000) || null,
+      public_area: publicArea || null,
       id_proof_type: idProofType || null,
       id_proof_number: idProofNumber || null,
       cac_number: cacNumber || null,

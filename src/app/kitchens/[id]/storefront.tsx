@@ -5,6 +5,7 @@ import {
   ChefHat,
   ChevronLeft,
   Clock,
+  MessageCircle,
   type LucideIcon,
   Plus,
   Star,
@@ -263,6 +264,7 @@ export function Storefront({
               <a href="#kitchen-availability" className={buttonClasses({ variant: "secondary", size: "m" })}>Availability</a>
               <a href="#kitchen-menu" className={buttonClasses({ variant: "secondary", size: "m" })}>Menu</a>
               <a href="#kitchen-reviews" className={buttonClasses({ variant: "secondary", size: "m" })}>Reviews</a>
+              <Link href={`/account/messages?vendor=${encodeURIComponent(vendor.id)}`} className={buttonClasses({ variant: "secondary", size: "m" })}><MessageCircle size={16} aria-hidden /> Message kitchen</Link>
             </nav>
             <section id="kitchen-availability" className="scroll-mt-24 rounded-card border border-line bg-surface p-4 md:p-5">
               <h2 className="type-heading-s mb-2 flex items-center gap-2"><Clock size={20} aria-hidden className="text-fg-action" /> Availability</h2>
