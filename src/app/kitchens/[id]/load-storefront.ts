@@ -1,4 +1,5 @@
 import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
+import { adminClient } from "@/lib/server/admin";
 import { loadKitchenCovers } from "@/lib/kitchen-covers";
 import type { StorefrontMenu, StorefrontVendor } from "./storefront";
 
@@ -46,9 +47,21 @@ export async function loadStorefront(id: string) {
       console.error("Error fetching menus:", menus.error.message);
     }
 
+    // Only load the public bio for vendors who passed the approved public view.
+    // Never send identity, bank, document or address-coordinate fields to the storefront.
+    const [about, reviews] = await Promise.all([
+      Promise.resolve().then(() => adminClient().from("profiles").select("bio").eq("id", id).eq("role", "vendor").in("status", ["active", "approved"]).maybeSingle()).catch(() => null),
+      supabase.from("vendor_reviews")
+        .select("id, kitchen_rating, food_rating, comment, created_at", { count: "exact" })
+        .eq("vendor_id", id)
+        .eq("is_visible", true)
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
     return {
       status: "ok" as const,
-      vendor: { ...(vendor.data as StorefrontVendor), cover: covers.get(id) ?? null },
+      vendor: { ...(vendor.data as StorefrontVendor), bio: about?.data?.bio ?? null, cover: covers.get(id) ?? null },
+      reviews: reviews.error ? null : { total: reviews.count ?? (reviews.data ?? []).length, entries: reviews.data ?? [] },
       menus: ((menus.data ?? []) as MenuRow[])
         .map((menu) => ({
           ...menu,

@@ -8,6 +8,7 @@ import { requestShipbubbleRates, validateShipbubbleAddress } from "@/lib/server/
 import { getKitchenDistances, isCoordinate } from "@/lib/server/kitchen-distance";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
 import { adminClient } from "@/lib/server/admin";
+import { lagosDateTime, orderScheduleError, takingOrdersNow, windowForTime } from "@/lib/kitchen-schedule";
 
 interface SubmittedCartItem {
   id?: string;
@@ -180,6 +181,9 @@ export async function placeOrderAction(formData: FormData) {
     );
   }
 
+  const method = textValue(formData.get("fulfillment_method")) || "delivery";
+  if (method !== "delivery" && method !== "pickup") throw new Error("Choose delivery or pickup.");
+  const pickupOrder = method === "pickup";
   const deliveryAddress = textValue(
     formData.get("delivery_address"),
   );
@@ -213,7 +217,7 @@ export async function placeOrderAction(formData: FormData) {
     formData.get("cart_items"),
   );
 
-  if (!deliveryAddress) {
+  if (!pickupOrder && !deliveryAddress) {
     throw new Error(
       "A delivery address is required.",
     );
@@ -295,7 +299,7 @@ export async function placeOrderAction(formData: FormData) {
     error: vendorError,
   } = await client
     .from("public_vendor_profiles")
-    .select("id, is_open, status")
+    .select("id, is_open, status, opening_hours")
     .eq("id", vendorId)
     .maybeSingle();
 
@@ -315,13 +319,28 @@ export async function placeOrderAction(formData: FormData) {
     );
   }
 
-  if (vendor.is_open === false) {
+  if (!takingOrdersNow(vendor.is_open, vendor.opening_hours)) {
     throw new Error(
       "This kitchen is currently closed.",
     );
   }
 
-  const savedAddressId = textValue(formData.get("saved_address_id"));
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):00\+01:00$/.exec(scheduledTime);
+  if (!match || windowForTime(match[2]) !== deliveryWindow) throw new Error("Choose a valid date and time.");
+  const scheduleError = orderScheduleError(match[1], match[2], vendor.opening_hours);
+  if (scheduleError) throw new Error(scheduleError);
+  const isPreorder = match[1] > lagosDateTime().date;
+
+  const admin = adminClient();
+  const { data: customerProfile } = await client.from("profiles").select("phone").eq("id", customer.id).maybeSingle();
+  if (!customerProfile?.phone?.trim()) throw new Error("Add your phone number in your account before ordering.");
+  // A pickup address is checked before creating the order. It is not stored
+  // on the customer-visible unpaid order. The verified payment records it.
+  const { data: pickup, error: pickupError } = await admin.from("profiles")
+    .select("location, business_name, full_name, phone").eq("id", vendorId).eq("role", "vendor").in("status", ["active", "approved"]).maybeSingle();
+  if (pickupError || !pickup?.location?.trim()) throw new Error("This kitchen needs to complete its collection address before orders can be placed.");
+
+  const savedAddressId = pickupOrder ? "" : textValue(formData.get("saved_address_id"));
   let deliveryPoint: {
     latitude: number;
     longitude: number;
@@ -455,7 +474,7 @@ export async function placeOrderAction(formData: FormData) {
       );
     }
 
-    if (hasCutoffPassed(menu.cut_off_time)) {
+    if (!isPreorder && hasCutoffPassed(menu.cut_off_time)) {
       throw new Error(
         `The order cut-off time for ${menu.title} has passed.`,
       );
@@ -480,8 +499,6 @@ export async function placeOrderAction(formData: FormData) {
   const couponCode = textValue(formData.get("coupon_code")).toUpperCase();
   if (couponCode) await couponAmount(customer.id, couponCode, totalPrice);
 
-  const admin = adminClient();
-
   const {
     data: order,
     error: orderError,
@@ -492,7 +509,8 @@ export async function placeOrderAction(formData: FormData) {
       vendor_id: vendorId,
       headcount: totalHeadcount,
       total_price: totalPrice,
-      delivery_address: deliveryAddress.slice(0, 500),
+      delivery_address: pickupOrder ? null : deliveryAddress.slice(0, 500),
+      ...(pickupOrder && { delivery_provider: "pickup", delivery_fee: 0, delivery_status: "pickup", ...(couponCode ? { coupon_code: couponCode } : {}) }),
       delivery_window: deliveryWindow,
       event_type: eventType.slice(0, 80),
       scheduled_time: scheduledTime || null,
@@ -542,25 +560,19 @@ export async function placeOrderAction(formData: FormData) {
     throw new Error(itemsError.message);
   }
 
-  const { data: customerProfile } = await client
-    .from("profiles")
-    .select("phone")
-    .eq("id", customer.id)
-    .maybeSingle();
-  const { data: pickup } = await client
-    .from("public_vendor_profiles")
-    .select("display_name, location")
-    .eq("id", vendorId)
-    .maybeSingle();
+  if (pickupOrder) {
+    revalidatePath("/orders");
+    redirect(`/api/payments/initialize?order_id=${encodeURIComponent(order.id)}`);
+  }
 
-  const pickupPhone = process.env.SHIPBUBBLE_PICKUP_PHONE || customerProfile?.phone || "";
+  const pickupPhone = process.env.SHIPBUBBLE_PICKUP_PHONE || pickup.phone || "";
   if (!pickup?.location || !pickupPhone) {
     throw new Error("A complete kitchen pickup address and phone number are required for delivery.");
   }
 
   const [sender, receiver] = await Promise.all([
     validateShipbubbleAddress({
-      name: pickup.display_name || "Bufer Feast kitchen",
+      name: pickup.business_name || pickup.full_name || "Bufer Feast kitchen",
       email: customer.email,
       phone: pickupPhone,
       address: pickup.location,

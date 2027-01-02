@@ -40,7 +40,7 @@ async function loadDish(id: string): Promise<LoadResult> {
     // that isn't approved is treated as missing.
     const vendor = await supabase
       .from("public_vendor_profiles")
-      .select("id, display_name, is_open")
+      .select("id, display_name, is_open, opening_hours")
       .eq("id", menu.data.vendor_id)
       .maybeSingle();
 
@@ -60,6 +60,7 @@ async function loadDish(id: string): Promise<LoadResult> {
         id: vendor.data.id,
         name: vendor.data.display_name?.trim() || "Local kitchen",
         isOpen: vendor.data.is_open !== false,
+        openingHours: vendor.data.opening_hours,
       },
     };
   } catch (error) {

@@ -28,7 +28,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // 1. Check if order exists and belongs to this vendor
     const { data: order, error: fetchError } = await client
       .from("orders")
-      .select("id, vendor_id, payment_status, status")
+      .select("id, vendor_id, payment_status, status, delivery_provider")
       .eq("id", id)
       .single();
 
@@ -55,7 +55,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       ready: ["out_for_delivery"],
       out_for_delivery: ["delivered"],
     };
-    if (!nextStatuses[order.status]?.includes(parsed.data.status)) {
+    if (!(order.status === "ready" && order.delivery_provider === "pickup" ? ["delivered"] : nextStatuses[order.status])?.includes(parsed.data.status)) {
       return new Response(
         JSON.stringify({ message: `An order that is ${order.status} can't be set to ${parsed.data.status}.` }),
         { status: 409 },
@@ -63,12 +63,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     // 2. Update the status
-    const { error: updateError } = await client
+    const { data: updated, error: updateError } = await client
       .from("orders")
       .update({ status: parsed.data.status })
-      .eq("id", id);
+      .eq("id", id).eq("vendor_id", user.id).eq("status", order.status).select("id");
 
     if (updateError) throw updateError;
+    if (!updated?.length) return new Response(JSON.stringify({ message: "Order status has changed. Refresh and try again." }), { status: 409 });
 
     return reply({ ok: true });
   } catch (error) {

@@ -1,4 +1,5 @@
 import { createClient, publicSupabaseEnv } from "@/lib/demo/supabase";
+import { takingOrdersNow } from "@/lib/kitchen-schedule";
 import { readDeliveryPlan } from "@/lib/delivery-plan";
 import { loadKitchenCovers } from "@/lib/kitchen-covers";
 import { KitchenResults, type KitchenSummary } from "./kitchen-results";
@@ -23,7 +24,7 @@ async function loadKitchens(): Promise<KitchenSummary[] | null> {
     const [vendors, menus] = await Promise.all([
       supabase
         .from("public_vendor_profiles")
-        .select("id, display_name, vendor_type, location, is_open")
+        .select("id, display_name, vendor_type, location, is_open, opening_hours")
         .order("display_name", { ascending: true }),
       supabase
         .from("menus")
@@ -69,7 +70,7 @@ async function loadKitchens(): Promise<KitchenSummary[] | null> {
         name: vendor.display_name?.trim() || "Local kitchen",
         vendorType: vendor.vendor_type,
         location: vendor.location,
-        isOpen: vendor.is_open !== false,
+        isOpen: takingOrdersNow(vendor.is_open, vendor.opening_hours),
         categories: menu ? [...menu.categories].sort() : [],
         fromPrice: menu?.fromPrice ?? null,
         cover: covers.get(vendor.id) ?? null,

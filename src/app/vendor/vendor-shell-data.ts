@@ -1,4 +1,5 @@
 import "server-only";
+import { takingOrdersNow } from "@/lib/kitchen-schedule";
 import { authClient, verifiedCustomer } from "@/lib/server/auth";
 import { isApprovedVendorStatus } from "@/lib/vendor-status";
 
@@ -21,7 +22,7 @@ export async function vendorShellData(): Promise<VendorShellData | null> {
     const client = await authClient();
     const { data: profile } = await client
       .from("profiles")
-      .select("role, status, business_name, full_name, is_open")
+      .select("role, status, business_name, full_name, is_open, opening_hours")
       .eq("id", user.id)
       .maybeSingle();
     if (profile?.role !== "vendor") return null;
@@ -44,7 +45,7 @@ export async function vendorShellData(): Promise<VendorShellData | null> {
         (profile.business_name as string | null)?.trim() ||
         (profile.full_name as string | null)?.trim() ||
         "Your kitchen",
-      isOpen: profile.is_open !== false,
+      isOpen: takingOrdersNow(profile.is_open, profile.opening_hours),
       newOrders,
     };
   } catch {

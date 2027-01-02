@@ -16,6 +16,7 @@ export type CustomerOrder = {
   id: string;
   vendor_id: string;
   delivery_address: string | null;
+  delivery_provider: string | null;
   delivery_window: string | null;
   event_type: string | null;
   scheduled_time: string | null;
@@ -41,7 +42,7 @@ export type OrderReview = {
 };
 
 const ORDER_COLUMNS = `
-  id, vendor_id, delivery_address, delivery_window, event_type, scheduled_time,
+  id, vendor_id, delivery_address, delivery_provider, delivery_window, event_type, scheduled_time,
   allergies, special_instructions, headcount, total_price, status,
   payment_status, payment_paid_at, delivery_fee, coupon_code, coupon_discount, shipbubble_tracking_url,
   created_at,
@@ -101,6 +102,11 @@ export async function loadCustomerOrder(id: string) {
   if (error) throw new Error(error.message);
   if (!data) return null;
   const order = data as unknown as CustomerOrder;
+
+  if (order.delivery_provider === "pickup" && order.payment_status === "paid" && !order.delivery_address) {
+    const { data } = await adminClient().from("profiles").select("location").eq("id", order.vendor_id).maybeSingle();
+    order.delivery_address = data?.location?.trim() || null;
+  }
 
   // Refunds and problem reports are server-only; the order was checked to be
   // theirs above.

@@ -40,6 +40,7 @@ type Order = {
   scheduled_time: string | null;
   delivery_window: string | null;
   delivery_address: string | null;
+  delivery_provider: string | null;
   event_type: string | null;
   allergies: string | null;
   special_instructions: string | null;
@@ -56,7 +57,7 @@ type Order = {
 const COLUMNS = `
   id, user_id, vendor_id, status, payment_status, payment_reference,
   payment_paid_at, payment_channel, total_price, delivery_fee, coupon_discount, headcount,
-  scheduled_time, delivery_window, delivery_address, event_type, allergies,
+  scheduled_time, delivery_window, delivery_address, delivery_provider, event_type, allergies,
   special_instructions, shipbubble_courier_name, shipbubble_tracking_url,
   shipbubble_order_id, delivery_status, created_at, order_items (id, dish_name, headcount, total_price)
 `;
@@ -132,7 +133,7 @@ export default async function AdminOrderPage({
     <AdminPage
       title={`Order ${orderReference(order.id)}`}
       back={{ href: "/admin/orders", label: "Orders" }}
-      meta={<StatusBadge {...orderBadge(order.status, order.payment_status)} />}
+      meta={<StatusBadge {...orderBadge(order.status, order.payment_status, order.delivery_provider === "pickup")} />}
     >
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5">
         <div className="flex flex-col gap-4 lg:gap-5">
@@ -191,7 +192,7 @@ export default async function AdminOrderPage({
                   "Unknown kitchen"
                 )}
               </Detail>
-              <Detail label="Delivery">
+              <Detail label={order.delivery_provider === "pickup" ? "Pickup" : "Delivery"}>
                 {deliveryWhen(order.scheduled_time, order.delivery_window) || "Not set"}
               </Detail>
               <Detail label="Address">{order.delivery_address || "Not given"}</Detail>
@@ -219,7 +220,7 @@ export default async function AdminOrderPage({
                   ) : (
                     order.shipbubble_courier_name
                   )}
-                  {paid && !cancelled && !isDelivered(order.status) && !order.shipbubble_order_id && (
+                  {order.delivery_provider !== "pickup" && paid && !cancelled && !isDelivered(order.status) && !order.shipbubble_order_id && (
                     <span className="type-caption block font-normal text-danger">
                       {order.delivery_status === "shipment_pending"
                         ? "Booking with the courier failed; book it in Shipbubble"

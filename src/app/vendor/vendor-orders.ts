@@ -12,6 +12,7 @@ export type VendorOrderItem = {
 export type VendorOrder = {
   id: string;
   delivery_address: string | null;
+  delivery_provider: string | null;
   delivery_window: string | null;
   event_type: string | null;
   scheduled_time: string | null;
@@ -28,7 +29,7 @@ export type VendorOrder = {
 };
 
 const COLUMNS = `
-  id, delivery_address, delivery_window, event_type, scheduled_time,
+  id, delivery_address, delivery_provider, delivery_window, event_type, scheduled_time,
   allergies, special_instructions, headcount, total_price, status,
   payment_paid_at, delivery_distance_km, shipbubble_tracking_url, created_at,
   order_items (id, dish_name, headcount, total_price)

@@ -38,41 +38,6 @@ async function getSupabaseClient() {
   );
 }
 
-// ✅ FIXED: Uses .upsert() to create the row if it's missing, or update it if it exists
-export async function updateFullName(fullName: string) {
-  const supabase = await getSupabaseClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) throw new Error("Not authenticated. Please log in again.");
-
-  const { error, data } = await supabase
-    .from("profiles")
-    .upsert({ id: user.id, full_name: fullName })
-    .select()
-    .single();
-    
-  if (error) throw new Error(error.message);
-  
-  console.log("✅ SERVER ACTION: Name upserted in DB:", data);
-  return { success: true };
-}
-
-export async function updatePhone(phone: string) {
-  const supabase = await getSupabaseClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) throw new Error("Not authenticated. Please log in again.");
-
-  const { error, data } = await supabase
-    .from("profiles")
-    .upsert({ id: user.id, phone })
-    .select()
-    .single();
-    
-  if (error) throw new Error(error.message);
-  
-  console.log("✅ SERVER ACTION: Phone upserted in DB:", data);
-  return { success: true };
-}
-
 export async function addAddress(
   label: string,
   address: string,

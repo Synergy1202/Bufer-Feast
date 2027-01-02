@@ -232,6 +232,9 @@ export function ApplyForm() {
         <legend className="sr-only">Kitchen</legend>
         <Card className="flex flex-col gap-4 md:p-5">
           <TextField label="Business name" name="business_name" required minLength={2} maxLength={120} helper="Customers see this name" />
+          <TextField label="Public area (optional)" name="public_area" maxLength={80} placeholder="e.g. Lekki, Lagos" helper="Enter your neighbourhood only, not your street or house number." />
+          <div className="flex flex-col gap-1.5"><label htmlFor="signup-bio" className="type-body-s-strong">About your kitchen (optional)</label><textarea id="signup-bio" name="bio" rows={3} maxLength={1000} placeholder="Tell customers about your specialty and the food you prepare." className="type-body-m rounded-control border border-line-strong bg-surface p-3 text-fg" /></div>
+          <div className="flex flex-col gap-1.5"><label htmlFor="signup-logo" className="type-body-s-strong">Business logo (optional)</label><input id="signup-logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" className="type-body-s w-full rounded-control border border-line-strong bg-surface p-3" /><p className="type-body-s text-fg-secondary">JPG, PNG or WebP, up to 2 MB. Your logo and about section will appear on your kitchen page when approved.</p></div>
           <fieldset className="flex flex-col gap-2">
             <legend className="type-body-s-strong mb-1.5 text-fg">Type of kitchen</legend>
             <div className="flex flex-wrap gap-2">

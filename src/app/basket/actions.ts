@@ -17,6 +17,7 @@ export type BasketKitchen = {
   id: string;
   name: string;
   isOpen: boolean;
+  openingHours: string | null;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,7 +60,7 @@ export async function basketDetails(
     const vendors = vendorIds.length
       ? await supabase
           .from("public_vendor_profiles")
-          .select("id, display_name, is_open")
+          .select("id, display_name, is_open, opening_hours")
           .in("id", vendorIds)
       : { data: [], error: null };
     if (vendors.error) {
@@ -71,6 +72,7 @@ export async function basketDetails(
       id: vendor.id as string,
       name: (vendor.display_name as string | null)?.trim() || "Local kitchen",
       isOpen: vendor.is_open !== false,
+      openingHours: vendor.opening_hours ?? null,
     }));
     const approved = new Set(kitchens.map((kitchen) => kitchen.id));
 

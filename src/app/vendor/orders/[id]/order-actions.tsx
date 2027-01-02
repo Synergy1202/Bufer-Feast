@@ -33,9 +33,11 @@ const NEXT_STEP: Record<string, { status: string; label: string; hint: string }>
 export function OrderActions({
   orderId,
   status,
+  pickup = false,
 }: {
   orderId: string;
   status: string;
+  pickup?: boolean;
 }) {
   const [state, action, pending] = useActionState<OrderActionState, FormData>(
     changeOrderStatus,
@@ -96,7 +98,7 @@ export function OrderActions({
             </Button>
             <p className="type-caption text-fg-secondary">
               The customer has already paid. Accept only if you can cook and
-              deliver this order on the date shown.
+              {pickup ? "have this order ready for pickup" : "deliver this order"} on the date shown.
             </p>
           </>
         )}
@@ -104,7 +106,7 @@ export function OrderActions({
     );
   }
 
-  const next = NEXT_STEP[status];
+  const next = pickup && status === "preparing" ? { status: "ready", label: "Ready for pickup", hint: "Let the customer know their order is ready to collect." } : pickup && status === "ready" ? { status: "delivered", label: "Mark collected", hint: "Confirm the customer has collected the order. They can then review it." } : NEXT_STEP[status];
   if (!next) return error || null;
 
   return (

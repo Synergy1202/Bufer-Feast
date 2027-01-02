@@ -57,7 +57,8 @@ export default async function VendorOrderPage({
   }
 
   const reference = orderReference(order.id);
-  const badge = orderBadge(order.status, "paid");
+  const pickup = order.delivery_provider === "pickup";
+  const badge = orderBadge(order.status, "paid", pickup);
   const isNew = order.status === "pending";
   const accepted = !isNew && order.status !== "cancelled";
   const occasion = order.event_type ? OCCASIONS[order.event_type] : null;
@@ -79,10 +80,10 @@ export default async function VendorOrderPage({
                 .join(" · ") || "Order"}
             </h2>
             <Line icon={<Calendar {...icon} aria-hidden />}>
-              {when ? `Deliver ${when}` : "No delivery date given"}
+              {when ? `${pickup ? "Pickup" : "Deliver"} ${when}` : "No date given"}
             </Line>
             <Line icon={<MapPin {...icon} aria-hidden />}>
-              {accepted || order.status === "cancelled"
+              {pickup ? "Customer pickup at your kitchen" : accepted || order.status === "cancelled"
                 ? order.delivery_address
                 : `${order.delivery_distance_km ? `${Number(order.delivery_distance_km).toFixed(1)} km from your kitchen · ` : ""}exact address shown after you accept`}
             </Line>
@@ -181,11 +182,10 @@ export default async function VendorOrderPage({
               <FeeRow type="total" label="Food total" amount={naira.format(food)} />
             </FeeList>
             <p className="type-caption mt-1 text-fg-secondary">
-              Already paid by the customer. The delivery fee is charged
-              separately and isn&apos;t part of this total.
+              {pickup ? "Already paid by the customer. No delivery fee for pickup orders." : "Already paid by the customer. The delivery fee is charged separately and isn’t part of this total."}
             </p>
           </Card>
-          <OrderActions orderId={order.id} status={order.status} />
+          <OrderActions orderId={order.id} status={order.status} pickup={pickup} />
         </div>
       </div>
     </VendorPage>

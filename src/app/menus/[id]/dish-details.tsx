@@ -20,6 +20,7 @@ import {
   servingsLabel,
   suggestedServings,
 } from "@/lib/menu-rules";
+import { lagosDateTime, takingOrdersNow } from "@/lib/kitchen-schedule";
 import { stickyActionBarRef } from "@/lib/sticky-action-bar";
 
 export type Dish = {
@@ -41,6 +42,7 @@ export type DishKitchen = {
   id: string;
   name: string;
   isOpen: boolean;
+  openingHours?: string | null;
 };
 
 function guestAdvice(dish: Dish, guests: number | null) {
@@ -115,12 +117,12 @@ export function DishDetails({
   const min = minimumServings(dish);
   const max = maximumServings(dish);
   const cutoff = cutoffTime(dish);
-  const pastCutoff = isPastCutoff(dish, clock);
+  const pastCutoff = isPastCutoff(dish, plan.date && clock && plan.date > lagosDateTime().date ? null : clock);
   const count =
     quantity ?? suggestedServings(dish, hasPlan ? plan.guests : null);
   const total = dish.price_per_serving * count;
   const unchanged = line?.headcount === count;
-  const blockedReason = !kitchen.isOpen
+  const blockedReason = !kitchen.isOpen || (clock && !takingOrdersNow(kitchen.isOpen, kitchen.openingHours))
     ? "This kitchen isn't taking orders right now."
     : pastCutoff
       ? `Ordering for today closed at ${cutoff}.`
@@ -338,7 +340,7 @@ export function DishDetails({
                     />
                     Added to your order.
                     <Link
-                      href={`/checkout?vendor=${encodeURIComponent(kitchen.id)}`}
+                      href={`/checkout?vendor=${encodeURIComponent(kitchen.id)}${plan.date ? `&date=${encodeURIComponent(plan.date)}` : ""}`}
                       className="focus-ring type-body-s-strong rounded-sm text-fg-action hover:underline"
                     >
                       Continue to checkout
